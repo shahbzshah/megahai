@@ -144,7 +144,7 @@ function NavItem({ to, children }: { to: string; children: React.ReactNode }) {
 function Brand() {
   return (
     <Link to="/" className="flex items-center gap-2 transition-opacity hover:opacity-70">
-      <span className="inline-block size-2 rounded-full bg-foreground" />
+      <svg className="size-4 text-foreground" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 13V3l6 6 6-6v10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
       <span className="font-semibold tracking-tight text-sm">MegahAI</span>
     </Link>
   )

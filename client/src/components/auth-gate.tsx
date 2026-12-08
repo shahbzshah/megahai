@@ -191,7 +191,7 @@ function AuthForm({
   return (
     <Centered>
       <div className="mb-6 flex items-center gap-2">
-        <span className="inline-block size-2 rounded-full bg-foreground" />
+        <svg className="size-4 text-foreground" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 13V3l6 6 6-6v10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         <span className="font-semibold tracking-tight text-sm">MegahAI</span>
       </div>
       <div className="rounded-3xl border bg-card p-6">
@@ -367,7 +367,7 @@ function ForgotPasswordForm({ onBack, onAuthed }: { onBack: () => void; onAuthed
   return (
     <Centered>
       <div className="mb-6 flex items-center gap-2">
-        <span className="inline-block size-2 rounded-full bg-foreground" />
+        <svg className="size-4 text-foreground" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 13V3l6 6 6-6v10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         <span className="font-semibold tracking-tight text-sm">MegahAI</span>
       </div>
       <div className="rounded-3xl border bg-card p-6">
