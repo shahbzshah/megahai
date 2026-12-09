@@ -54,6 +54,29 @@ export function providerTimeoutMs(platform: string, defaultMs: number): number {
 
 export const DEFAULT_STREAM_STALL_TIMEOUT_MS = 90_000;
 
+/**
+ * First-byte cap for auto-routed chat attempts.
+ *
+ * On `auto` the router may hand a request to a provider that answers
+ * eventually but far too slowly (a cold free tier, a relay that queues).
+ * Without a cap the attempt burns the provider's whole chat timeout
+ * (15s by default, 60s for OpenAI-compatible adapters, 120s for AI Horde)
+ * before the fallback loop can try the next candidate — and the user feels
+ * every second of it. The auto cap bounds that: a provider that cannot
+ * produce a first byte (streaming) or a full answer (non-streaming) inside
+ * the cap fails over fast, while a client that names a model explicitly
+ * keeps the provider's full timeout (see inbound-chat.ts).
+ *
+ * Tunable via AUTO_FIRST_BYTE_TIMEOUT_MS; 0 disables the cap (auto falls
+ * back to each provider's own timeout). Read per request so an operator can
+ * raise it without a restart.
+ */
+export const DEFAULT_AUTO_FIRST_BYTE_TIMEOUT_MS = 10_000;
+
+export function autoFirstByteTimeoutMs(): number {
+  return parseTimeoutEnv('AUTO_FIRST_BYTE_TIMEOUT_MS', DEFAULT_AUTO_FIRST_BYTE_TIMEOUT_MS);
+}
+
 export function streamStallTimeoutEnvName(platform: string): string {
   return `PROVIDER_STREAM_STALL_TIMEOUT_${platform.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
 }

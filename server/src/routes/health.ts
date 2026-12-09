@@ -6,6 +6,7 @@ import { getDegradationStatus } from '../services/degradation.js';
 import { runModelProbePass } from '../services/model-probe.js';
 import { hasProvider, resolveProvider } from '../providers/index.js';
 import { getQuotaStateForKeys } from '../services/provider-quota.js';
+import { sendTelegramTestAlert } from '../services/telegram-alerts.js';
 import type { Platform } from '@freellmapi/shared/types.js';
 
 export const healthRouter = Router();
@@ -75,6 +76,23 @@ healthRouter.post('/check/:keyId', async (req: Request, res: Response) => {
 
   const status = await checkKeyHealth(keyId);
   res.json({ keyId, status });
+});
+
+// Send one Telegram test alert through the health-alert sender. The
+// operator pressed the button, so this is the manual way to prove the
+// wiring works without waiting for a key to actually go down. 503 when the
+// env vars are not set, 502 when Telegram does not accept the message.
+healthRouter.post('/telegram-test', async (_req: Request, res: Response) => {
+  const result = await sendTelegramTestAlert();
+  if (!result.configured) {
+    res.status(503).json({ error: { message: 'Telegram alerts are not configured (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID)' } });
+    return;
+  }
+  if (!result.sent) {
+    res.status(502).json({ error: { message: 'Telegram did not accept the test alert' } });
+    return;
+  }
+  res.json({ ok: true });
 });
 
 // Check all keys. Forced: someone pressed the button and wants an answer about

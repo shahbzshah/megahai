@@ -48,7 +48,8 @@ import {
   startsWithDialectMarker,
 } from './tool-call-rescue.js';
 import { sanitizeProviderErrorMessage } from './error-redaction.js';
-import { newClientAbortError, isUpstreamClassificationOutput } from './error-classify.js';
+import { newClientAbortError, newHedgeAbortError, isUpstreamClassificationOutput } from './error-classify.js';
+import { autoFirstByteTimeoutMs } from './provider-timeout.js';
 import { logRequest } from './request-log.js';
 import { startStreamKeepalive, streamKeepaliveMs } from './stream-keepalive.js';
 import { getStickyModel, setStickyModel } from '../routes/proxy.js';
@@ -218,6 +219,14 @@ export async function runInboundChat(
   const schemas = toolSchemaMap(input.tools);
   let clientGone = false;
   const clientAbort = new AbortController();
+  // Fallback-v2 hedging, auto only (mirrors the Anthropic surface): the loop
+  // aborts this controller (via abortInFlight) when a streaming attempt stays
+  // silent past the auto cap, or when the retry budget expires mid-attempt.
+  // `let`: abortInFlight aborts only the in-flight attempt and replaces the
+  // controller, so a silent-window failover gets a fresh signal (#1960).
+  // Explicit-model requests never wire it (see below), so their timeouts are
+  // untouched.
+  let hedgeAbort = new AbortController();
   let stopKeepalive = () => {};
   res.on('close', () => {
     stopKeepalive();
@@ -254,6 +263,12 @@ export async function runInboundChat(
     );
   }
 
+  // Auto-routed requests (no pinned model — resolvePin leaves pinnedLabel
+  // null for 'auto', 'auto:<axis>' and sticky-session picks) get the tight
+  // first-byte cap; explicit-model requests do not. Read per request so the
+  // env override applies without a restart.
+  const autoCapMs = pin.pinnedLabel == null ? autoFirstByteTimeoutMs() : 0;
+
   const options: CompletionOptions = {
     temperature: input.temperature,
     max_tokens: maxTokens,
@@ -266,6 +281,14 @@ export async function runInboundChat(
     response_format: input.responseFormat,
     reasoning_effort: input.reasoningEffort,
     signal: clientAbort.signal,
+    // Auto first-byte cap (see provider-timeout.ts): an auto-routed attempt
+    // that cannot produce a first byte (streaming) or a full answer
+    // (non-streaming, where the adapter bounds the whole request) inside the
+    // cap fails over instead of burning the provider's 15–120s timeout.
+    // Explicit-model requests (pin.pinnedLabel != null) keep the provider's
+    // own timeout: a client that named a model opted into waiting for it.
+    // 0 (AUTO_FIRST_BYTE_TIMEOUT_MS=0) disables the cap entirely.
+    ...(autoCapMs > 0 ? { timeoutMs: autoCapMs } : {}),
   };
 
   try {
@@ -275,6 +298,19 @@ export async function runInboundChat(
     requireVision: imageRequest,
     logIdentity: { surface: 'inbound chat', requestedModel: input.model ?? 'auto' },
     clientGone: () => clientGone,
+    // Auto only: the per-attempt silent-window cap and the budget hedge.
+    // Streaming attempts that open and then send nothing for autoCapMs are
+    // aborted and failed over (the provider's own first-byte budget is
+    // floored at the 90s stall watchdog, so the timeoutMs option above
+    // cannot cap it alone). Explicit-model requests pass neither hook, so
+    // their timeouts are exactly as before.
+    ...(autoCapMs > 0
+      ? {
+          abortInFlight: () => { hedgeAbort.abort(newHedgeAbortError()); hedgeAbort = new AbortController(); },
+          streaming: input.stream,
+          attemptSilentMs: autoCapMs,
+        }
+      : {}),
     route: () => {
       // #507: after the first 413 / context-length rejection the parser
       // latches the provider-reported REQUESTED size onto state. Inflate the
@@ -295,13 +331,21 @@ export async function runInboundChat(
         undefined, undefined, input.model,
       );
     },
-    dispatch: async (route, attempt) => {
+    dispatch: async (route, attempt, dispatchCtx) => {
+      // Per-attempt signal, auto only: compose the client-disconnect signal
+      // with the current hedge controller, so a silent-window or budget
+      // abort cancels THIS attempt's upstream fetch. Read inside dispatch so
+      // a failover picks up the fresh controller abortInFlight installed.
+      // Explicit requests keep the plain client signal from `options`.
+      const attemptOptions: CompletionOptions = autoCapMs > 0
+        ? { ...options, signal: AbortSignal.any([clientAbort.signal, hedgeAbort.signal]) }
+        : options;
       if (!input.stream) {
         const result = await route.provider.chatCompletion(
           route.apiKey,
           input.messages,
           route.modelId,
-          { ...options, contextBudget: routeOutputBudget(route, estimatedInputTokens) },
+          { ...attemptOptions, contextBudget: routeOutputBudget(route, estimatedInputTokens) },
         );
         const message = result.choices?.[0]?.message;
         let text = contentToString(message?.content ?? '');
@@ -421,6 +465,10 @@ export async function runInboundChat(
         if (committed) return;
         contentCommitted = true;
         stopKeepalive();
+        // The attempt proved it is alive (first content byte): the retry
+        // budget must not cancel it now. A no-op when no hedge is wired
+        // (explicit-model requests), so this is safe to call unconditionally.
+        dispatchCtx.disarmHedge();
         if (!bodyOpened) {
           if (!headersFlushedEarly && !res.headersSent) {
             res.setHeader('X-Routed-Via', routedViaValue(route.platform, route.modelId));
@@ -441,7 +489,7 @@ export async function runInboundChat(
           route.apiKey,
           input.messages,
           route.modelId,
-          { ...options, contextBudget: routeOutputBudget(route, estimatedInputTokens) },
+          { ...attemptOptions, contextBudget: routeOutputBudget(route, estimatedInputTokens) },
         );
         for await (const chunk of stream) {
           if (clientGone) break;

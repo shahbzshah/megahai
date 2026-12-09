@@ -1320,6 +1320,36 @@ export function applyReliabilityFloor(chain: ChainRow[]): ChainRow[] {
   return kept.length > 0 ? kept : chain;
 }
 
+/** Near-tie speed preference for auto routing.
+ *
+ * Speed already enters the bandit score (Balanced weights it 0.25), so a
+ * fast model normally outranks a slow one outright. But a slow model with a
+ * much higher reliability can still tie one — and then the tie falls to
+ * manual chain priority, which knows nothing about observed speed. When two
+ * entries score within SPEED_TIE_EPSILON and BOTH have real speed data
+ * (>= EXPLORE_MIN_SAMPLES decay-weighted speed-bearing requests), the
+ * faster one goes first. The epsilon is deliberately small: this is a
+ * tiebreaker, not a reweight — it never demotes a model that scored
+ * clearly better for reliability or intelligence, and it never applies to
+ * unmeasured models (whose speed is the 0.6 prior, not evidence).
+ */
+export const SPEED_TIE_EPSILON = 0.02;
+
+export function speedTiebreak(
+  a: { score: number; speed: number; hasSpeed: boolean },
+  b: { score: number; speed: number; hasSpeed: boolean },
+): number {
+  if (!a.hasSpeed || !b.hasSpeed) return 0;
+  if (Math.abs(a.score - b.score) > SPEED_TIE_EPSILON) return 0;
+  return b.speed - a.speed;
+}
+
+/** Whether a chain entry has enough observed speed data to tiebreak on. */
+function hasSpeedData(entry: ChainRow): boolean {
+  const stats = statsCache?.get(modelStatsKey(entry.platform, entry.model_id, entry.endpoint_scope));
+  return (stats?.speedSamples ?? 0) >= EXPLORE_MIN_SAMPLES;
+}
+
 /**
  * Order the enabled fallback chain for routing.
  *  - 'priority' strategy → legacy manual order + 429 penalty (unchanged).
@@ -1396,10 +1426,13 @@ function orderChain(chain: ChainRow[], strategy: RoutingStrategy, sampled = true
   const headroomCfg = getHeadroomThresholds();
 
   return chain
-    .map(e => ({ e, s: scoreChainEntry(e, weights, intelMin, intelMax, sampled, keyCounts, headroomCfg).score }))
-    // Higher score first WITHIN a tier; manual priority breaks ties so the chain
-    // still matters.
-    .sort((a, b) => tier(a.e) - tier(b.e) || b.s - a.s || a.e.priority - b.e.priority)
+    .map(e => {
+      const scored = scoreChainEntry(e, weights, intelMin, intelMax, sampled, keyCounts, headroomCfg);
+      return { e, score: scored.score, speed: scored.axes.speed, hasSpeed: hasSpeedData(e) };
+    })
+    // Higher score first WITHIN a tier; observed speed breaks near-ties, and
+    // manual priority breaks the rest, so the chain still matters.
+    .sort((a, b) => tier(a.e) - tier(b.e) || speedTiebreak(a, b) || b.score - a.score || a.e.priority - b.e.priority)
     .map(x => x.e);
 }
 
@@ -2743,24 +2776,38 @@ export function getRoutingScores(): { strategy: RoutingStrategy; keySelectionStr
   const keyCounts = usableKeyCountsByPlatform(db);
   const headroomCfg = getHeadroomThresholds();
 
-  const scores: RoutingScore[] = chain.map(entry => {
+  const scoredRows = chain.map(entry => {
     const scored = scoreChainEntry(entry, weights, intelMin, intelMax, false, keyCounts, headroomCfg);
     const stats = statsCache?.get(modelStatsKey(entry.platform, entry.model_id, entry.endpoint_scope));
     return {
-      modelDbId: entry.model_db_id,
-      platform: entry.platform,
-      modelId: entry.model_id,
-      displayName: entry.display_name,
-      enabled: entry.enabled === 1,
-      reliability: scored.axes.reliability,
+      row: {
+        modelDbId: entry.model_db_id,
+        platform: entry.platform,
+        modelId: entry.model_id,
+        displayName: entry.display_name,
+        enabled: entry.enabled === 1,
+        reliability: scored.axes.reliability,
+        speed: scored.axes.speed,
+        intelligence: scored.axes.intelligence,
+        headroom: scored.headroom,
+        rateLimit: scored.rateLimit,
+        score: scored.score,
+        totalRequests: Math.round((stats?.successes ?? 0) + (stats?.failures ?? 0)),
+      } as RoutingScore,
       speed: scored.axes.speed,
-      intelligence: scored.axes.intelligence,
-      headroom: scored.headroom,
-      rateLimit: scored.rateLimit,
-      score: scored.score,
-      totalRequests: Math.round((stats?.successes ?? 0) + (stats?.failures ?? 0)),
+      hasSpeed: (stats?.speedSamples ?? 0) >= EXPLORE_MIN_SAMPLES,
     };
-  }).sort((a, b) => b.score - a.score);
+  });
+  // Display order mirrors routing order, including the near-tie speed
+  // preference, so the table shows the ranking the router actually walks.
+  scoredRows.sort(
+    (a, b) =>
+      speedTiebreak(
+        { score: a.row.score, speed: a.speed, hasSpeed: a.hasSpeed },
+        { score: b.row.score, speed: b.speed, hasSpeed: b.hasSpeed },
+      ) || b.row.score - a.row.score,
+  );
+  const scores: RoutingScore[] = scoredRows.map(x => x.row);
 
   // customWeights is always present (the saved vector, or the balanced default)
   // so the dashboard's custom-weight sliders can render even before the user

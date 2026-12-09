@@ -71,6 +71,18 @@ describe('redactSecrets', () => {
     expect(out).toContain('429');
   });
 
+  it('redacts a Telegram bot token in a URL path', () => {
+    // The token rides in the sendMessage path (bot<id>:<secret>), so a logged
+    // Telegram URL must lose the secret while keeping the host and method.
+    const secret = filler(35);
+    const url = `POST https://api.telegram.org/bot123456789:${secret}/sendMessage 200`;
+    const out = redactSecrets(url);
+    expect(out).not.toContain(secret);
+    expect(out).toContain('api.telegram.org');
+    expect(out).toContain('/sendMessage');
+    expect(out).toContain('200');
+  });
+
   it('redacts Authorization bearer tokens', () => {
     const out = redactSecrets('headers: { Authorization: Bearer abc123def456ghi789jkl012 }');
     expect(out).not.toContain('abc123def456ghi789jkl012');

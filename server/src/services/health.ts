@@ -12,6 +12,7 @@ import { sanitizeProviderErrorMessage } from '../lib/error-redaction.js';
 import { providerLog } from '../lib/server-logs.js';
 import { triggerBuiltinModelDiscovery } from './builtin-model-discovery.js';
 import { probeCustomDecisionEndpoint } from './decision.js';
+import { noteHealthTransition } from './telegram-alerts.js';
 
 const DEFAULT_CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 // Floor of 60s: a misconfigured tiny interval turns the health pass into a
@@ -287,6 +288,11 @@ export async function checkKeyHealth(keyId: number): Promise<KeyStatus> {
   const provider = resolveProvider(row.platform as Platform, row.base_url);
   if (!provider) return 'error';
 
+  // Status as the pass found it. noteHealthTransition compares this against
+  // each verdict the probe below reaches, so a key that stays down across
+  // passes alerts once and a key that recovers notes it once.
+  let currentStatus = row.status as KeyStatus;
+
   // #1459: a provider that forbids automated key checks gets no probe. Its
   // status is left to real traffic (markKeyHealthyFromRequest), and any reason
   // an older probe stored is cleared so the dashboard stops showing it.
@@ -335,6 +341,9 @@ export async function checkKeyHealth(keyId: number): Promise<KeyStatus> {
       : "UPDATE api_keys SET status = ?, last_health_error = ?, last_checked_at = datetime('now'), verification_basis = NULL WHERE id = ?")
       .run(status, lastError, keyId);
 
+    noteHealthTransition(keyId, row.platform, row.label, currentStatus, status, lastError);
+    currentStatus = status;
+
     if (isValid) {
       failureCount.delete(keyId);
       // #1510: the provider answered — whatever unreachable streak this key had
@@ -377,6 +386,8 @@ export async function checkKeyHealth(keyId: number): Promise<KeyStatus> {
         if (probe.decisionOnly) {
           status = 'error';
           db.prepare('UPDATE api_keys SET status = ?, last_health_error = ? WHERE id = ?').run(status, decisionError, keyId);
+          noteHealthTransition(keyId, row.platform, row.label, currentStatus, status, decisionError);
+          currentStatus = status;
         } else {
           db.prepare('UPDATE api_keys SET last_health_error = ? WHERE id = ?').run(decisionError, keyId);
         }
@@ -428,6 +439,13 @@ export async function checkKeyHealth(keyId: number): Promise<KeyStatus> {
     else parked = recordTransportFailure(keyId, row.platform);
     db.prepare("UPDATE api_keys SET last_health_error = ?, last_checked_at = datetime('now') WHERE id = ?")
       .run(lastError, keyId);
+    // A park is the only transport outcome that changes the status (to
+    // 'error'); an unparked transport error preserves it, so the transition
+    // helper no-ops. The detail is the transport error itself.
+    if (parked) {
+      noteHealthTransition(keyId, row.platform, row.label, currentStatus, 'error', lastError);
+      currentStatus = 'error';
+    }
     return (parked ? 'error' : row.status) as KeyStatus;
   }
 }
@@ -519,9 +537,20 @@ export function markKeyHealthyFromRequest(keyId: number): void {
         .prepare("UPDATE api_keys SET last_healthy_at = datetime('now'), verification_basis = 'inference_verified' WHERE id = ?")
         .run(keyId);
     }
-    getDb()
+    // The promotion is also the recovery a health pass would otherwise miss:
+    // a key that heals through live traffic is 'healthy' before the next
+    // pass runs, so the checker alone would never see the transition. Read
+    // the pre-promotion row (one indexed SELECT) so the note names the real
+    // from-state; it only fires when the UPDATE actually promoted something.
+    const before = getDb()
+      .prepare('SELECT platform, label, status FROM api_keys WHERE id = ?')
+      .get(keyId) as { platform: string; label: string | null; status: string } | undefined;
+    const promo = getDb()
       .prepare("UPDATE api_keys SET status = 'healthy', last_health_error = NULL WHERE id = ? AND status IN ('error', 'unknown')")
       .run(keyId);
+    if (promo.changes > 0 && before) {
+      noteHealthTransition(keyId, before.platform, before.label, before.status, 'healthy');
+    }
     failureCount.delete(keyId);
     // #1510: a served request is the strongest reachability evidence there is —
     // it also ends any transport-error streak, parked or not.
