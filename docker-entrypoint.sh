@@ -79,52 +79,36 @@ EOF
         fi
         chown -R "$NODE_UID:$NODE_GID" "$(dirname "$DB_PATH")" 2>/dev/null || true
       fi
-      # Start the server FIRST and bring Litestream up only once the
-      # server answers /api/ping. Litestream's first sync holds a read
-      # lock on the DB while it ships the startup burst, and the server's
-      # own boot writes (migrations + declarative config) land in the
-      # same window — on Render 2026-12-09 that collision killed the
-      # deploy with "database is locked" one second after seeding.
-      # Starting replication after the server is listening removes the
-      # race; later writes contend only briefly, inside busy_timeout.
-      echo "docker-entrypoint: starting server; Litestream replication follows once it answers /api/ping"
+      # Start the server, then start Litestream on a fixed 30s delay in
+      # a background subshell. Litestream's first sync holds a read lock
+      # on the DB while it ships the startup burst, and the server's own
+      # boot writes (migrations + declarative config) land in the same
+      # window — on Render 2026-12-09 that collision killed the deploy
+      # with "database is locked" one second after seeding. A 30s delay
+      # puts replication safely past boot (listen happens after
+      # migrations, and the seed lands within seconds of it); later
+      # writes contend only briefly, inside busy_timeout. The delay is
+      # a plain sleep, not a readiness poll: two node-based polls (HTTP
+      # fetch, then TCP connect with a 2s timeout and a 90s wall-clock
+      # cap) both never returned on Render — the supervisor never got
+      # past them and replication never started — so nothing in this
+      # path may depend on a probe that can hang. The subshell execs
+      # litestream after the sleep, so its PID stays the litestream
+      # process and the shutdown trap below reaches it.
+      echo "docker-entrypoint: starting server; Litestream replication begins in 30s"
       setpriv --reuid=node --regid=node --init-groups -- "$@" &
       SERVER_PID=$!
       # Forward shutdown to both children from the moment the server
-      # exists; LITESTREAM_PID is empty until replication starts.
+      # exists; LITESTREAM_PID is the delay subshell until it execs
+      # litestream, which keeps the same PID.
       trap 'kill -TERM "$SERVER_PID" ${LITESTREAM_PID:-} 2>/dev/null' TERM INT
-      PORT_TO_CHECK="${PORT:-3001}"
-      i=0
-      # Bounded attempts: a raw TCP connect with a 2s timeout, not an
-      # HTTP fetch — a fetch can hang behind a proxy or a half-open
-      # socket and stall this loop forever, and a listening port already
-      # means boot finished (listen happens after migrations). Wall-clock
-      # capped too, so even a pathological per-attempt cost cannot stall
-      # replication past ~90s.
-      WAIT_START=$(date +%s)
-      while [ "$i" -lt 120 ]; do
-        kill -0 "$SERVER_PID" 2>/dev/null || break
-        if node -e "var s=require('net').connect({host:'127.0.0.1',port:$PORT_TO_CHECK});s.on('connect',function(){process.exit(0)});s.on('error',function(){process.exit(1)});s.setTimeout(2000,function(){s.destroy();process.exit(1)})" 2>/dev/null; then
-          break
-        fi
-        sleep 0.5
-        i=$((i+1))
-        if [ $(( $(date +%s) - WAIT_START )) -ge 90 ]; then break; fi
-      done
-      if [ "$i" -ge 120 ]; then
-        echo "docker-entrypoint: server did not answer on port $PORT_TO_CHECK within 60s; starting Litestream replication anyway" >&2
-      fi
-      if kill -0 "$SERVER_PID" 2>/dev/null; then
-        echo "docker-entrypoint: server is up, starting Litestream replication"
-        setpriv --reuid=node --regid=node --init-groups -- litestream replicate -config /etc/litestream.yml &
-        LITESTREAM_PID=$!
-        SERVER_STATUS=0
-        wait "$SERVER_PID" || SERVER_STATUS=$?
-        kill -TERM "$LITESTREAM_PID" 2>/dev/null || true
-        wait "$LITESTREAM_PID" 2>/dev/null || true
-        exit "$SERVER_STATUS"
-      fi
-      wait "$SERVER_PID" || exit $?
+      setpriv --reuid=node --regid=node --init-groups -- sh -c 'sleep 30; echo "docker-entrypoint: starting Litestream replication"; exec litestream replicate -config /etc/litestream.yml' &
+      LITESTREAM_PID=$!
+      SERVER_STATUS=0
+      wait "$SERVER_PID" || SERVER_STATUS=$?
+      kill -TERM "$LITESTREAM_PID" 2>/dev/null || true
+      wait "$LITESTREAM_PID" 2>/dev/null || true
+      exit "$SERVER_STATUS"
     fi
   fi
 
