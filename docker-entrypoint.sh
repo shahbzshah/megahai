@@ -95,14 +95,25 @@ EOF
       trap 'kill -TERM "$SERVER_PID" ${LITESTREAM_PID:-} 2>/dev/null' TERM INT
       PORT_TO_CHECK="${PORT:-3001}"
       i=0
+      # Bounded attempts: a raw TCP connect with a 2s timeout, not an
+      # HTTP fetch — a fetch can hang behind a proxy or a half-open
+      # socket and stall this loop forever, and a listening port already
+      # means boot finished (listen happens after migrations). Wall-clock
+      # capped too, so even a pathological per-attempt cost cannot stall
+      # replication past ~90s.
+      WAIT_START=$(date +%s)
       while [ "$i" -lt 120 ]; do
         kill -0 "$SERVER_PID" 2>/dev/null || break
-        if node -e "fetch('http://127.0.0.1:$PORT_TO_CHECK/api/ping').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null; then
+        if node -e "var s=require('net').connect({host:'127.0.0.1',port:$PORT_TO_CHECK});s.on('connect',function(){process.exit(0)});s.on('error',function(){process.exit(1)});s.setTimeout(2000,function(){s.destroy();process.exit(1)})" 2>/dev/null; then
           break
         fi
         sleep 0.5
         i=$((i+1))
+        if [ $(( $(date +%s) - WAIT_START )) -ge 90 ]; then break; fi
       done
+      if [ "$i" -ge 120 ]; then
+        echo "docker-entrypoint: server did not answer on port $PORT_TO_CHECK within 60s; starting Litestream replication anyway" >&2
+      fi
       if kill -0 "$SERVER_PID" 2>/dev/null; then
         echo "docker-entrypoint: server is up, starting Litestream replication"
         setpriv --reuid=node --regid=node --init-groups -- litestream replicate -config /etc/litestream.yml &
