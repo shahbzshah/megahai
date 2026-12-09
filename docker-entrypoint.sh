@@ -67,6 +67,10 @@ dbs:
         secret-access-key: $LITESTREAM_SECRET_ACCESS_KEY
 EOF
       chmod 600 /etc/litestream.yml
+      # Litestream runs as the node user (via setpriv below), so the
+      # root-written config must be node-owned or replicate dies with
+      # "open /etc/litestream.yml: permission denied".
+      chown "$NODE_UID:$NODE_GID" /etc/litestream.yml
       if [ ! -f "$DB_PATH" ]; then
         echo "docker-entrypoint: no local database, restoring from Litestream replica"
         if ! litestream restore -if-replica-exists -config /etc/litestream.yml "$DB_PATH" 2>/dev/null; then
