@@ -41,7 +41,7 @@ WORKDIR /app
 # Apply Alpine security updates and retain setpriv for the explicit-root
 # volume repair fallback; Node package managers are build-only.
 RUN apk upgrade --no-cache \
-  && apk add --no-cache setpriv \
+  && apk add --no-cache setpriv ca-certificates \
   && rm -rf /usr/local/lib/node_modules/npm /opt/yarn-v1.22.22 \
   && rm -f /usr/local/bin/npm /usr/local/bin/npx \
     /usr/local/bin/yarn /usr/local/bin/yarnpkg
@@ -67,6 +67,12 @@ COPY --from=build --chown=node:node /app/server/dist ./server/dist
 COPY --from=build --chown=node:node /app/client/dist ./client/dist
 
 RUN mkdir -p /app/server/data && chown -R node:node /app/server/data
+
+# Litestream (0.5.x) replicates the SQLite DB to S3-compatible storage so a
+# container restart/redeploy can restore it. The entrypoint only uses it when
+# LITESTREAM_REPLICA_URL is set; without that env var the image behaves
+# exactly as before.
+COPY --from=litestream/litestream:0.5.16 /usr/local/bin/litestream /usr/local/bin/litestream
 
 RUN --network=none setpriv --reuid=node --regid=node --init-groups -- node --input-type=module -e "\
   import { createRequire } from 'node:module'; \

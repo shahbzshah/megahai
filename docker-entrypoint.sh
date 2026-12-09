@@ -44,6 +44,42 @@ if [ "$(id -u)" = "0" ]; then
     ensure_owned "$(dirname "$FREEAPI_DB_BACKUP_PATH")"
   fi
 
+  # Litestream: when a replica is configured (LITESTREAM_REPLICA_URL set)
+  # and the command is the server itself, restore the DB from the replica
+  # if this container has no copy, then run the server under `litestream
+  # replicate` so every write streams to the replica. Skipped for any other
+  # command (e.g. the build-time `id -u` checks) and when unconfigured.
+  if [ -n "$LITESTREAM_REPLICA_URL" ] && [ "$1" = "node" ]; then
+    if [ -z "$LITESTREAM_REPLICA_ENDPOINT" ] || [ -z "$LITESTREAM_ACCESS_KEY_ID" ] || [ -z "$LITESTREAM_SECRET_ACCESS_KEY" ]; then
+      echo "docker-entrypoint: LITESTREAM_REPLICA_URL set but endpoint/keys missing; starting without replication" >&2
+    else
+      DB_PATH="${FREEAPI_DB_PATH:-/app/server/data/freeapi.db}"
+      mkdir -p "$(dirname "$DB_PATH")"
+      cat > /etc/litestream.yml <<EOF
+dbs:
+  - path: $DB_PATH
+    replicas:
+      - type: s3
+        url: $LITESTREAM_REPLICA_URL
+        endpoint: $LITESTREAM_REPLICA_ENDPOINT
+        region: ${LITESTREAM_REPLICA_REGION:-auto}
+        access-key-id: $LITESTREAM_ACCESS_KEY_ID
+        secret-access-key: $LITESTREAM_SECRET_ACCESS_KEY
+EOF
+      chmod 600 /etc/litestream.yml
+      if [ ! -f "$DB_PATH" ]; then
+        echo "docker-entrypoint: no local database, restoring from Litestream replica"
+        if ! litestream restore -if-replica-exists -config /etc/litestream.yml "$DB_PATH" 2>/dev/null; then
+          echo "docker-entrypoint: restore found no replica or failed; starting with a fresh database" >&2
+        fi
+        chown -R "$NODE_UID:$NODE_GID" "$(dirname "$DB_PATH")" 2>/dev/null || true
+      fi
+      # Litestream becomes PID 1 and execs the server as its child, so
+      # signals still reach the server through it.
+      exec setpriv --reuid=node --regid=node --init-groups -- litestream replicate -config /etc/litestream.yml -exec "$*"
+    fi
+  fi
+
   # setpriv is installed in the runtime image; exec keeps node as PID 1 so
   # signals reach the server.
   exec setpriv --reuid=node --regid=node --init-groups -- "$@"
