@@ -46,9 +46,10 @@ if [ "$(id -u)" = "0" ]; then
 
   # Litestream: when a replica is configured (LITESTREAM_REPLICA_URL set)
   # and the command is the server itself, restore the DB from the replica
-  # if this container has no copy, then run the server under `litestream
-  # replicate` so every write streams to the replica. Skipped for any other
-  # command (e.g. the build-time `id -u` checks) and when unconfigured.
+  # if this container has no copy, start the server, then start
+  # `litestream replicate` once the server answers /api/ping (see below
+  # for why replication waits). Skipped for any other command (e.g. the
+  # build-time `id -u` checks) and when unconfigured.
   if [ -n "$LITESTREAM_REPLICA_URL" ] && [ "$1" = "node" ]; then
     if [ -z "$LITESTREAM_REPLICA_ENDPOINT" ] || [ -z "$LITESTREAM_ACCESS_KEY_ID" ] || [ -z "$LITESTREAM_SECRET_ACCESS_KEY" ]; then
       echo "docker-entrypoint: LITESTREAM_REPLICA_URL set but endpoint/keys missing; starting without replication" >&2
@@ -78,9 +79,41 @@ EOF
         fi
         chown -R "$NODE_UID:$NODE_GID" "$(dirname "$DB_PATH")" 2>/dev/null || true
       fi
-      # Litestream becomes PID 1 and execs the server as its child, so
-      # signals still reach the server through it.
-      exec setpriv --reuid=node --regid=node --init-groups -- litestream replicate -config /etc/litestream.yml -exec "$*"
+      # Start the server FIRST and bring Litestream up only once the
+      # server answers /api/ping. Litestream's first sync holds a read
+      # lock on the DB while it ships the startup burst, and the server's
+      # own boot writes (migrations + declarative config) land in the
+      # same window — on Render 2026-12-09 that collision killed the
+      # deploy with "database is locked" one second after seeding.
+      # Starting replication after the server is listening removes the
+      # race; later writes contend only briefly, inside busy_timeout.
+      echo "docker-entrypoint: starting server; Litestream replication follows once it answers /api/ping"
+      setpriv --reuid=node --regid=node --init-groups -- "$@" &
+      SERVER_PID=$!
+      # Forward shutdown to both children from the moment the server
+      # exists; LITESTREAM_PID is empty until replication starts.
+      trap 'kill -TERM "$SERVER_PID" ${LITESTREAM_PID:-} 2>/dev/null' TERM INT
+      PORT_TO_CHECK="${PORT:-3001}"
+      i=0
+      while [ "$i" -lt 120 ]; do
+        kill -0 "$SERVER_PID" 2>/dev/null || break
+        if node -e "fetch('http://127.0.0.1:$PORT_TO_CHECK/api/ping').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null; then
+          break
+        fi
+        sleep 0.5
+        i=$((i+1))
+      done
+      if kill -0 "$SERVER_PID" 2>/dev/null; then
+        echo "docker-entrypoint: server is up, starting Litestream replication"
+        setpriv --reuid=node --regid=node --init-groups -- litestream replicate -config /etc/litestream.yml &
+        LITESTREAM_PID=$!
+        SERVER_STATUS=0
+        wait "$SERVER_PID" || SERVER_STATUS=$?
+        kill -TERM "$LITESTREAM_PID" 2>/dev/null || true
+        wait "$LITESTREAM_PID" 2>/dev/null || true
+        exit "$SERVER_STATUS"
+      fi
+      wait "$SERVER_PID" || exit $?
     fi
   fi
 
