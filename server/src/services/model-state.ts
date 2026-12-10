@@ -17,6 +17,7 @@ export interface ModelOverridePatch {
   contextWindow?: number | null;
   supportsVision?: boolean;
   supportsTools?: boolean;
+  supportsCoding?: boolean;
   enabled?: boolean;
 }
 
@@ -40,6 +41,7 @@ const OVERRIDE_COLUMNS: Record<keyof ModelOverridePatch, string> = {
   contextWindow: 'context_window',
   supportsVision: 'supports_vision',
   supportsTools: 'supports_tools',
+  supportsCoding: 'supports_coding',
   enabled: 'enabled',
 };
 
@@ -54,7 +56,7 @@ function parseOverrides(raw: string | undefined): StoredOverrides {
 }
 
 function toDbValue(key: keyof ModelOverridePatch, value: unknown): unknown {
-  if (key === 'supportsVision' || key === 'supportsTools' || key === 'enabled') return value ? 1 : 0;
+  if (key === 'supportsVision' || key === 'supportsTools' || key === 'supportsCoding' || key === 'enabled') return value ? 1 : 0;
   return value;
 }
 
@@ -87,7 +89,7 @@ function parseOverridesBlob(raw: string | undefined): { overrides: StoredOverrid
 function modelRowValue(row: Record<string, unknown> | undefined, key: keyof ModelOverridePatch): unknown {
   if (!row) return undefined;
   const value = row[OVERRIDE_COLUMNS[key]];
-  if (key === 'supportsVision' || key === 'supportsTools' || key === 'enabled') return value === 1;
+  if (key === 'supportsVision' || key === 'supportsTools' || key === 'supportsCoding' || key === 'enabled') return value === 1;
   return value ?? null;
 }
 
@@ -111,9 +113,9 @@ function cachedCatalogDefaults(db: Db, platform: string, modelId: string): Store
   } catch { return {}; }
 }
 
-function capabilityDefaults(model: Parameters<typeof resolveCatalogCapabilities>[0]): Pick<StoredOverrides, 'supportsVision' | 'supportsTools'> {
+function capabilityDefaults(model: Parameters<typeof resolveCatalogCapabilities>[0]): Pick<StoredOverrides, 'supportsVision' | 'supportsTools' | 'supportsCoding'> {
   const resolved = resolveCatalogCapabilities(model);
-  return { supportsVision: resolved.supportsVision === 1, supportsTools: resolved.supportsTools === 1 };
+  return { supportsVision: resolved.supportsVision === 1, supportsTools: resolved.supportsTools === 1, supportsCoding: resolved.supportsCoding === 1 };
 }
 
 /** Called after catalog metadata is written, before local overrides are applied. */

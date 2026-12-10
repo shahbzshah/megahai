@@ -231,6 +231,14 @@ export function RowContent({
               {t('models.tools')}
             </span>
           )}
+          {row.supportsCoding && (
+            <span
+              title={t('models.codingTitle')}
+              className="text-[10px] rounded-full px-1.5 py-0.5 bg-emerald-600/15 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-400"
+            >
+              {t('models.coding')}
+            </span>
+          )}
           {row.retiredUpstream && (
             <span
               title={row.retiredReason ?? undefined}

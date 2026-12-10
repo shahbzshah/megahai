@@ -76,6 +76,17 @@ function childTablesOfModels(db: Db): string[] {
 
 function rebuildModels(db: Db, extraColumns: string, copiedColumns: string, unique: string): void {
   const children = childTablesOfModels(db);
+  // A column added to models after this migration (supports_coding, Dec 2026)
+  // must survive the rebuild, in its original (last) position — otherwise a
+  // down/up round trip silently drops every model's coding flag. Only carried
+  // when it exists: on a forward migrate-up this migration runs before that
+  // column is added, so there is nothing to carry yet.
+  const hasCoding = (db.prepare(`PRAGMA table_info(models)`).all() as { name: string }[])
+    .some(c => c.name === 'supports_coding');
+  // Same-line form as ALTER TABLE ADD COLUMN produces, so the rebuilt
+  // sqlite_master text is byte-identical to the live schema.
+  const codingDef = hasCoding ? `, supports_coding INTEGER NOT NULL DEFAULT 0` : '';
+  const codingCopy = hasCoding ? ', supports_coding' : '';
   // AUTOINCREMENT's high-water mark. DROP TABLE takes the sqlite_sequence row
   // with it, and copying rows back only pushes the counter to the highest id
   // PRESENT — so a table whose top rows were deleted (catalog sync prunes
@@ -90,11 +101,11 @@ function rebuildModels(db: Db, extraColumns: string, copiedColumns: string, uniq
   }
 
   db.exec(`
-    CREATE TABLE models_endpoint_identity (${MODELS_COLUMNS}${extraColumns},
+    CREATE TABLE models_endpoint_identity (${MODELS_COLUMNS}${extraColumns}${codingDef},
       ${unique}
     );
-    INSERT INTO models_endpoint_identity (${copiedColumns})
-      SELECT ${copiedColumns} FROM models;
+    INSERT INTO models_endpoint_identity (${copiedColumns}${codingCopy})
+      SELECT ${copiedColumns}${codingCopy} FROM models;
     DROP TABLE models;
     ALTER TABLE models_endpoint_identity RENAME TO models;
   `);

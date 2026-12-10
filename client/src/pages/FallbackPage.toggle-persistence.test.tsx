@@ -52,6 +52,7 @@ function makeEntry(overrides: Partial<FallbackEntry> & { modelDbId: number; mode
     contextWindow: 128_000,
     supportsVision: false,
     supportsTools: true,
+    supportsCoding: true,
     keyCount: 1,
     ...overrides,
   }

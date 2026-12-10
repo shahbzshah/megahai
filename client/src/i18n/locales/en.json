@@ -221,6 +221,8 @@
     "visionTitle": "Accepts image input",
     "tools": "Tools",
     "toolsTitle": "Emits structured tool calls, so it is eligible for tool-bearing requests",
+    "coding": "Coding",
+    "codingTitle": "Coding-capable: the router considers it for code tasks",
     "categoryFilter": "Filter by category",
     "category": {
       "all": "All",
@@ -1016,6 +1018,8 @@
     "errorPrefix": "Error:",
     "systemPromptLabel": "System prompt",
     "systemPromptPlaceholder": "Optional. Sent as a system message before your chat.",
+    "coding": "Coding",
+    "codingHelp": "Route only to coding-capable models (auto:code). Applies while the model picker is on Auto; a pinned model is never gated.",
     "showSettings": "Show settings",
     "hideSettings": "Hide settings",
     "samplingHeading": "Sampling",

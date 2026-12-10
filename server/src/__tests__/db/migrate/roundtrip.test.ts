@@ -63,6 +63,12 @@ const MEDIA_SOURCE_PROVENANCE_FILENAME = '20261125_000001_media_source_provenanc
 const CUSTOM_DECISION_FORMAT_FILENAME = '20261130_000001_custom_decision_format.ts';
 const REQUEST_ATTEMPTS_POINTER_FILENAME = '20261201_000001_request_attempts_pointer.ts';
 const CHAIN_RETIREMENT_MARK_FILENAME = '20261203_000001_chain_retirement_mark.ts';
+const SUPPORTS_CODING_FILENAME = '20261210_000001_supports_coding.ts';
+// Concurrent task's migration (model discovery notifications, 2026-12-10):
+// the registry-drift test requires this list to name every registered
+// migration, so it has to be listed here while that migration is registered.
+// If the coding-routing commit lands before the discovery commit, drop this line.
+const MODEL_DISCOVERY_NOTIFICATIONS_FILENAME = '20261210_000002_model_discovery_notifications.ts';
 
 interface SchemaRow {
   type: string;
@@ -173,6 +179,8 @@ describe('migration round trip', () => {
         CUSTOM_DECISION_FORMAT_FILENAME,
         REQUEST_ATTEMPTS_POINTER_FILENAME,
         CHAIN_RETIREMENT_MARK_FILENAME,
+        SUPPORTS_CODING_FILENAME,
+        MODEL_DISCOVERY_NOTIFICATIONS_FILENAME,
       ]);
     } finally {
       db.close();
@@ -190,9 +198,11 @@ describe('migration round trip', () => {
       // backfill only alters state once a user endpoint exists. Seed one (in its
       // post-migration state, tools = 1) so the round trip actually exercises
       // that migration's down (tools -> 0) and up (tools -> 1).
+      // Same for the coding seed: a general chat id seeds to coding = 1, so
+      // the fixture carries it (down drops the column, up re-seeds it to 1).
       db.prepare(`
-        INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, supports_tools, supports_vision, enabled, source)
-        VALUES ('custom', 'roundtrip-custom', 'Roundtrip Custom', 50, 50, 1, 0, 1, 'user')
+        INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, supports_tools, supports_vision, supports_coding, enabled, source)
+        VALUES ('custom', 'roundtrip-custom', 'Roundtrip Custom', 50, 50, 1, 0, 1, 1, 'user')
       `).run();
 
       // Same reasoning for the endpoint-label rename (#704): it only touches

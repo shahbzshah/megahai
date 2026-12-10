@@ -36,6 +36,7 @@ const modelEntrySchema = z.union([
     contextWindow: z.number().int().positive().nullable().optional(),
     supportsVision: z.boolean().optional(),
     supportsTools: z.boolean().optional(),
+    supportsCoding: z.boolean().optional(),
     fallbackEnabled: z.boolean().optional(),
   }),
 ]);
@@ -80,6 +81,7 @@ const modelSchema = z.object({
   enabled: z.boolean().optional(),
   supportsVision: z.boolean().optional(),
   supportsTools: z.boolean().optional(),
+  supportsCoding: z.boolean().optional(),
   fallbackEnabled: z.boolean().optional(),
 });
 
@@ -175,6 +177,7 @@ interface NormalizedCustomModel {
   contextWindow?: number | null;
   supportsVision?: boolean;
   supportsTools?: boolean;
+  supportsCoding?: boolean;
   fallbackEnabled?: boolean;
 }
 
@@ -352,8 +355,8 @@ function registerCustomProvider(db: Db, input: z.infer<typeof customProviderSche
       INSERT INTO models
         (platform, model_id, display_name, intelligence_rank, speed_rank, size_label,
          rpm_limit, rpd_limit, tpm_limit, tpd_limit, monthly_token_budget, context_window,
-         enabled, supports_vision, supports_tools, key_id, source, endpoint_scope)
-      VALUES ('custom', ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, ?, 1, ?, ?, ?, 'user', ?)
+         enabled, supports_vision, supports_tools, supports_coding, key_id, source, endpoint_scope)
+      VALUES ('custom', ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, ?, 1, ?, ?, ?, ?, 'user', ?)
       ON CONFLICT(platform, model_id, endpoint_scope)
       DO UPDATE SET
         display_name = excluded.display_name,
@@ -364,6 +367,7 @@ function registerCustomProvider(db: Db, input: z.infer<typeof customProviderSche
         context_window = excluded.context_window,
         supports_vision = excluded.supports_vision,
         supports_tools = excluded.supports_tools,
+        supports_coding = excluded.supports_coding,
         key_id = excluded.key_id,
         enabled = 1
     `).run(
@@ -376,6 +380,7 @@ function registerCustomProvider(db: Db, input: z.infer<typeof customProviderSche
       model.contextWindow ?? null,
       model.supportsVision ? 1 : 0,
       model.supportsTools ? 1 : 0,
+      model.supportsCoding !== false ? 1 : 0,
       keyId,
       endpointScope,
     );
@@ -393,7 +398,7 @@ function modelPatchFromInput(input: z.infer<typeof modelSchema>): ModelOverrideP
   for (const key of [
     'displayName', 'intelligenceRank', 'speedRank', 'sizeLabel',
     'rpmLimit', 'rpdLimit', 'tpmLimit', 'tpdLimit',
-    'monthlyTokenBudget', 'contextWindow', 'supportsVision', 'supportsTools',
+    'monthlyTokenBudget', 'contextWindow', 'supportsVision', 'supportsTools', 'supportsCoding',
   ] as const) {
     if (Object.prototype.hasOwnProperty.call(input, key)) patch[key] = input[key] as never;
   }
@@ -466,8 +471,8 @@ function upsertModel(db: Db, input: z.infer<typeof modelSchema>): void {
       INSERT INTO models
         (platform, model_id, display_name, intelligence_rank, speed_rank, size_label,
          rpm_limit, rpd_limit, tpm_limit, tpd_limit, monthly_token_budget, context_window,
-         enabled, supports_vision, supports_tools, source)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'user')
+         enabled, supports_vision, supports_tools, supports_coding, source)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'user')
     `).run(
       platform,
       modelId,
@@ -484,6 +489,7 @@ function upsertModel(db: Db, input: z.infer<typeof modelSchema>): void {
       input.enabled === false ? 0 : 1,
       input.supportsVision ? 1 : 0,
       input.supportsTools ? 1 : 0,
+      input.supportsCoding !== false ? 1 : 0,
     );
     const created = db.prepare('SELECT id FROM models WHERE platform = ? AND model_id = ?').get(platform, modelId) as { id: number };
     ensureFallbackRow(db, created.id, input.fallbackEnabled ?? input.enabled !== false);
@@ -506,11 +512,12 @@ function upsertModel(db: Db, input: z.infer<typeof modelSchema>): void {
     contextWindow: 'context_window',
     supportsVision: 'supports_vision',
     supportsTools: 'supports_tools',
+    supportsCoding: 'supports_coding',
     enabled: 'enabled',
   };
   for (const key of Object.keys(patch) as Array<keyof ModelOverridePatch>) {
     assignments.push(`${columnMap[key]} = ?`);
-    values.push(key === 'supportsVision' || key === 'supportsTools' ? (patch[key] ? 1 : 0) : patch[key]);
+    values.push(key === 'supportsVision' || key === 'supportsTools' || key === 'supportsCoding' ? (patch[key] ? 1 : 0) : patch[key]);
   }
   if (input.enabled !== undefined) {
     assignments.push('enabled = ?');

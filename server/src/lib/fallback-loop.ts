@@ -1379,13 +1379,14 @@ function formatClassBreakdown(attempts: readonly AttemptRecord[]): string {
 //     expiry as retryAtMs.
 //   - anything else (capability filters like vision/tools, mixed reasons) →
 //     the router's status (429) with a generic routing_exhausted code.
-type RoutingDiagClass = 'config' | 'too_large' | 'time_bound' | 'monthly_budget' | 'no_vision' | 'no_tools' | 'no_structured' | 'other';
+type RoutingDiagClass = 'config' | 'too_large' | 'time_bound' | 'monthly_budget' | 'no_vision' | 'no_tools' | 'no_coding' | 'no_structured' | 'other';
 
 function classifyRoutingDiagLine(line: string): RoutingDiagClass {
   const l = line.toLowerCase();
   // First: a model id may itself contain 'rpm'/'tpm'-like substrings.
   if (l.endsWith(': no vision support')) return 'no_vision';
   if (l.endsWith(': no tool-calling support')) return 'no_tools';
+  if (l.endsWith(': no coding support')) return 'no_coding';
   if (l.endsWith(': platform drops response_format')) return 'no_structured';
   // "< estimated" first: the tpm_limit-too-small line also contains 'tpm',
   // which would otherwise misread as a transient window.
@@ -1487,6 +1488,19 @@ export function routingExhaustionBody(routeErr: any): ExhaustionBody {
     };
   }
 
+  // A code task (or auto:code) whose chain holds no coding-capable model:
+  // every candidate was either flagged non-coding or had no usable key.
+  // Nothing will recover by waiting, so this is a 422, like no_tools.
+  if (classes.includes('no_coding') && classes.every(c => c === 'no_coding' || c === 'config')) {
+    return {
+      kind: 'bad_request',
+      status: 422,
+      type: 'invalid_request_error',
+      code: 'no_coding_model',
+      message: 'No coding-capable model is available right now. Enable coding for a model on the Models page, or add keys from more providers in Keys.',
+    };
+  }
+
   if (classes.includes('no_structured') && classes.every(c => c === 'no_structured' || c === 'config')) {
     return {
       kind: 'bad_request',
@@ -1507,13 +1521,13 @@ export function routingExhaustionBody(routeErr: any): ExhaustionBody {
     };
   }
 
-  if (classes.every(c => c === 'no_vision' || c === 'no_tools' || c === 'no_structured' || c === 'too_large' || c === 'config')) {
+  if (classes.every(c => c === 'no_vision' || c === 'no_tools' || c === 'no_coding' || c === 'no_structured' || c === 'too_large' || c === 'config')) {
     return {
       kind: 'bad_request',
       status: 422,
       type: 'invalid_request_error',
       code: 'routing_exhausted',
-      message: 'None of your available models support all requirements for this request (vision, tools, or context size). Add keys from more providers in Keys.',
+      message: 'None of your available models support all requirements for this request (vision, tools, coding, or context size). Add keys from more providers in Keys.',
     };
   }
 

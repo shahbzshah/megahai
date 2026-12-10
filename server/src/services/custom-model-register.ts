@@ -20,6 +20,7 @@ export interface CustomModelEntry {
   displayName: string | null;
   supportsTools?: boolean;
   supportsVision?: boolean;
+  supportsCoding?: boolean;
   monthlyTokenBudget?: string;
   tpdLimit?: number | null;
 }
@@ -30,6 +31,7 @@ export interface RegisteredCustomModel {
   displayName: string;
   supportsTools: boolean;
   supportsVision: boolean;
+  supportsCoding: boolean;
   created: boolean;
 }
 
@@ -94,7 +96,7 @@ export function registerCustomChatModels(
   const seed = customModelSeed(db);
 
   const registered: RegisteredCustomModel[] = [];
-  for (const { modelId, displayName, supportsTools, supportsVision, monthlyTokenBudget, tpdLimit } of entries) {
+  for (const { modelId, displayName, supportsTools, supportsVision, supportsCoding, monthlyTokenBudget, tpdLimit } of entries) {
     // #926: this is an EXPLICIT registration (POST /custom, bulk importer or
     // the dashboard's "Fetch models" submit), so it overrides a previous
     // deletion. The scheduled sync never reaches this loop for a tombstoned
@@ -108,6 +110,7 @@ export function registerCustomChatModels(
     const bindKeyId = bound?.key_id != null && endpointKeyIds.has(bound.key_id) ? bound.key_id : keyId;
     const toolsParam = supportsTools === undefined ? null : (supportsTools ? 1 : 0);
     const visionParam = supportsVision === undefined ? null : (supportsVision ? 1 : 0);
+    const codingParam = supportsCoding === undefined ? null : (supportsCoding ? 1 : 0);
     const budgetParam = monthlyTokenBudget?.trim() ? monthlyTokenBudget.trim() : null;
     const tpdParam = tpdLimit != null && tpdLimit > 0 ? tpdLimit : null;
     // The seed applies on INSERT only: DO UPDATE deliberately leaves the rank
@@ -117,10 +120,10 @@ export function registerCustomChatModels(
       INSERT INTO models
         (platform, model_id, display_name, intelligence_rank, speed_rank, size_label,
          rpm_limit, rpd_limit, tpm_limit, tpd_limit, monthly_token_budget, context_window, enabled, key_id,
-         supports_tools, supports_vision, source, endpoint_scope)
+         supports_tools, supports_vision, supports_coding, source, endpoint_scope)
       VALUES ('custom', @modelId, COALESCE(@displayName, @modelId), @intelligenceRank, @speedRank, @sizeLabel,
          NULL, NULL, NULL, @tpdLimit, COALESCE(@monthlyTokenBudget, ''), NULL, 1, @keyId,
-         COALESCE(@tools, 1), COALESCE(@vision, 0), 'user', @endpointScope)
+         COALESCE(@tools, 1), COALESCE(@vision, 0), COALESCE(@coding, 1), 'user', @endpointScope)
       ON CONFLICT(platform, model_id, endpoint_scope)
       DO UPDATE SET
         display_name = COALESCE(@displayName, display_name),
@@ -129,9 +132,10 @@ export function registerCustomChatModels(
         tpd_limit = COALESCE(@tpdLimit, tpd_limit),
         monthly_token_budget = COALESCE(@monthlyTokenBudget, monthly_token_budget),
         supports_tools = COALESCE(@tools, supports_tools),
-        supports_vision = COALESCE(@vision, supports_vision)
+        supports_vision = COALESCE(@vision, supports_vision),
+        supports_coding = COALESCE(@coding, supports_coding)
     `).run({
-      modelId, displayName, keyId: bindKeyId, tools: toolsParam, vision: visionParam,
+      modelId, displayName, keyId: bindKeyId, tools: toolsParam, vision: visionParam, coding: codingParam,
       monthlyTokenBudget: budgetParam, tpdLimit: tpdParam,
       intelligenceRank: seed.intelligenceRank, speedRank: seed.speedRank, sizeLabel: seed.sizeLabel,
       endpointScope,
@@ -141,8 +145,8 @@ export function registerCustomChatModels(
     // or capability flag resolves in SQL, so the row is the only place that
     // knows what this model is actually called now.
     const modelRow = db.prepare(
-      "SELECT id, display_name, supports_tools, supports_vision FROM models WHERE platform = 'custom' AND model_id = ? AND endpoint_scope = ?",
-    ).get(modelId, endpointScope) as { id: number; display_name: string; supports_tools: number; supports_vision: number };
+      "SELECT id, display_name, supports_tools, supports_vision, supports_coding FROM models WHERE platform = 'custom' AND model_id = ? AND endpoint_scope = ?",
+    ).get(modelId, endpointScope) as { id: number; display_name: string; supports_tools: number; supports_vision: number; supports_coding: number };
 
     // Append to the fallback chain if not already present.
     const inChain = db.prepare('SELECT 1 FROM fallback_config WHERE model_db_id = ?').get(modelRow.id);
@@ -158,6 +162,7 @@ export function registerCustomChatModels(
       displayName: modelRow.display_name,
       supportsTools: modelRow.supports_tools === 1,
       supportsVision: modelRow.supports_vision === 1,
+      supportsCoding: modelRow.supports_coding === 1,
       created,
     });
   }

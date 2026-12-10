@@ -43,7 +43,6 @@ import { GettingStarted } from '@/components/getting-started'
 import { NewModelsBanner } from '@/components/new-models-banner'
 import { GroupHeaderCells, ModelTableHead, SortableGroupRow } from '@/components/model-table'
 import { useModelOnSort } from '@/lib/model-sort'
-import { isCodingCapableByDefault } from '@/lib/model-category'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { TokenUsageBar } from '@/components/token-usage-bar'
 import { PageHeader } from '@/components/page-header'
@@ -306,8 +305,8 @@ export default function FallbackPage() {
   const visibleGroups = useMemo(() => orderedGroups.filter(g => {
     if (filterVision && !g.members.some(m => m.supportsVision)) return false
     if (filterTools && !g.members.some(m => m.supportsTools)) return false
-    if (filterCategory === 'coding' && !g.members.some(m => isCodingCapableByDefault(m.modelId))) return false
-    if (filterCategory === 'chat' && !g.members.some(m => !isCodingCapableByDefault(m.modelId))) return false
+    if (filterCategory === 'coding' && !g.members.some(m => m.supportsCoding)) return false
+    if (filterCategory === 'chat' && !g.members.some(m => !m.supportsCoding)) return false
     if (minContext > 0 && groupMaxContext(g.members) < minContext) return false
     if (query && !groupMatchesQuery(g, query)) return false
     return true

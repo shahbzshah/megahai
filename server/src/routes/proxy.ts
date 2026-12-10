@@ -2743,6 +2743,14 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
   const routingPick = await applyDecisionRouting(messages, { pinned: pinnedModelId != null || preferredModel != null, preset: resolvedChain?.strategyOverride, signal: clientAbort.signal });
   if (routingPick && !res.headersSent) res.setHeader('X-FreeLLM-Routing-Strategy', routingStrategyHeader(routingPick));
 
+  // Task-type routing (#1127): the client can declare code/chat intent via
+  // header (or the `auto:code` model alias); otherwise a bounded rule derives
+  // it (tools present / code markers). undefined keeps the preset weights
+  // untouched. Hoisted out of route(): the dispatch closures below also need
+  // it, for refusal learning (logRequest's taskType), and the request never
+  // changes across failover attempts.
+  const taskType = resolveTaskType(req, tools, messages);
+
   await runFallbackLoop({
     maxRetries: MAX_RETRIES,
     state,
@@ -2761,10 +2769,6 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
       // model is on record). Turns where injection can't happen — every turn 1, and
       // sessions that never switched — pay no headroom tax.
       const routingEstimate = fallbackRoutingTokens(state, estimatedTotal, outputReserve) + (handoffPossible ? HANDOFF_MAX_TOKENS : 0);
-      // Task-type routing (#1127): the client can declare code/chat intent via
-      // header; otherwise a bounded rule derives it (tools present / code
-      // markers). undefined keeps the preset weights untouched.
-      const taskType = resolveTaskType(req, tools, messages);
       return routeRequest(routingEstimate, state.skipKeys.size > 0 ? state.skipKeys : undefined, preferredModel, hasImage, wantsTools, state.skipModels.size > 0 ? state.skipModels : undefined, groupChain ?? resolvedChain?.chain, samplingParams.response_format !== undefined, state.skipPlatforms.size > 0 ? state.skipPlatforms : undefined, outputReserve, taskType, resolvedChain?.strategyOverride, pinnedModelId);
     },
     dispatch: async (route, attempt, ctx) => {
@@ -2833,6 +2837,10 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
         // stream normally).
         let mode: 'undecided' | 'passthrough' | 'dialect' | 'json' = 'undecided';
         let heldText = '';
+        // Bounded head of the streamed answer (first 2000 chars) for refusal
+        // learning only — heldText is flushed and reset, so it can't serve.
+        // Never persisted; logRequest drops it after the refusal check.
+        let streamTextSample = '';
         const preamble: unknown[] = []; // role-only chunks held until flush
         const toolCallAcc = new ToolCallAccumulator();
         let upstreamFinish: string | null = null;
@@ -2993,6 +3001,9 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
             normalizeOutboundContent(anyChunk);
             sanitizeResponse(anyChunk);
             const text = typeof choice.delta?.content === 'string' ? choice.delta.content : '';
+            if (text.length > 0 && streamTextSample.length < 2000) {
+              streamTextSample += text.slice(0, 2000 - streamTextSample.length);
+            }
 
             // #764: ttfb = first token of ANY kind, not just visible content —
             // reasoning models stream thinking long before the first answer
@@ -3262,7 +3273,7 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
             outputTokens,
           });
           logRequest(route.platform, route.modelId, route.keyId, 'success', inputTokens, outputTokens, Date.now() - start, null, ttfbMs, pinnedModelId,
-            observeServedModel({ platform: route.platform, requestedModel: route.modelId, servedModel: upstreamModel }), 'http');
+            observeServedModel({ platform: route.platform, requestedModel: route.modelId, servedModel: upstreamModel }), 'http', null, taskType, streamTextSample || null);
           return 'done';
         } catch (streamErr: any) {
           // Client abort mid-stream: the pump's own `if (clientGone) break`
@@ -3520,7 +3531,7 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
           outputTokens: completionTokens,
         });
         logRequest(route.platform, route.modelId, route.keyId, 'success', promptTokens, completionTokens, Date.now() - start, null, null, pinnedModelId,
-          observeServedModel({ platform: route.platform, requestedModel: route.modelId, servedModel: upstreamModel }), 'http');
+          observeServedModel({ platform: route.platform, requestedModel: route.modelId, servedModel: upstreamModel }), 'http', null, taskType, respText.slice(0, 2000) || null);
         return 'done';
       }
     },

@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import type { Request } from 'express';
-import { parseTaskTypeHeader, deriveTaskType, resolveTaskType, TASK_TYPE_HEADER } from '../../lib/task-type.js';
+import { parseTaskTypeHeader, deriveTaskType, resolveTaskType, taskTypeFromModel, TASK_TYPE_HEADER } from '../../lib/task-type.js';
 
-function reqWith(headerValue: string | undefined): Request {
+function reqWith(headerValue: string | undefined, model?: unknown): Request {
   const headers: Record<string, string | string[] | undefined> = {};
   if (headerValue !== undefined) headers[TASK_TYPE_HEADER] = headerValue;
-  return { headers } as unknown as Request;
+  return { headers, body: model !== undefined ? { model } : {} } as unknown as Request;
 }
 
 describe('parseTaskTypeHeader', () => {
@@ -111,5 +111,38 @@ describe('resolveTaskType', () => {
     expect(resolveTaskType(reqWith('auto'), [{ type: 'function' }], undefined)).toBe('code');
     expect(resolveTaskType(reqWith('auto'), undefined, [{ role: 'user', content: 'hello there' }])).toBeUndefined();
     expect(resolveTaskType(reqWith(undefined), undefined, [{ role: 'user', content: 'hello there' }])).toBeUndefined();
+  });
+});
+
+describe('taskTypeFromModel', () => {
+  it('forces code for the auto:code alias only', () => {
+    expect(taskTypeFromModel('auto:code')).toBe('code');
+    expect(taskTypeFromModel('AUTO:CODE')).toBe('code');
+    expect(taskTypeFromModel('  auto:code  ')).toBe('code');
+    expect(taskTypeFromModel('auto')).toBeUndefined();
+    expect(taskTypeFromModel('auto:fast')).toBeUndefined();
+    expect(taskTypeFromModel('auto:smart')).toBeUndefined();
+    expect(taskTypeFromModel('gpt-4o-mini')).toBeUndefined();
+    expect(taskTypeFromModel(undefined)).toBeUndefined();
+    expect(taskTypeFromModel(null)).toBeUndefined();
+    expect(taskTypeFromModel(42)).toBeUndefined();
+  });
+});
+
+describe('resolveTaskType with auto:code', () => {
+  it('the model alias forces code even with no code markers', () => {
+    expect(resolveTaskType(reqWith('auto', 'auto:code'), undefined, [{ role: 'user', content: 'hello there' }])).toBe('code');
+    expect(resolveTaskType(reqWith(undefined, 'auto:code'), undefined, undefined)).toBe('code');
+  });
+
+  it('the alias outranks derivation but not an explicit header', () => {
+    // A chat header is a deliberate declaration; auto:code is a routing alias.
+    expect(resolveTaskType(reqWith('chat', 'auto:code'), [{ type: 'function' }], undefined)).toBe('chat');
+    expect(resolveTaskType(reqWith('code', 'auto:fast'), undefined, [{ role: 'user', content: 'hi' }])).toBe('code');
+  });
+
+  it('other auto aliases carry no task signal', () => {
+    expect(resolveTaskType(reqWith('auto', 'auto:fast'), undefined, [{ role: 'user', content: 'hello there' }])).toBeUndefined();
+    expect(resolveTaskType(reqWith('auto', 'gpt-4o-mini'), undefined, [{ role: 'user', content: 'hello there' }])).toBeUndefined();
   });
 });

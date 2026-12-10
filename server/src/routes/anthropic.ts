@@ -915,6 +915,12 @@ export async function handleMessages(req: Request, res: Response): Promise<void>
   const routingPick = await applyDecisionRouting(messages, { pinned: pinnedModelId != null || preferredModel != null, preset: resolvedChain?.strategyOverride, signal: clientAbort.signal });
   if (routingPick && !res.headersSent) res.setHeader('X-FreeLLM-Routing-Strategy', routingStrategyHeader(routingPick));
 
+  // Task-type routing (#1127): same header/derivation as /chat/completions.
+  // Hoisted out of route(): the dispatch closures below also need it, for
+  // refusal learning (logRequest's taskType), and the request never changes
+  // across failover attempts.
+  const taskType = resolveTaskType(req, tools, messages);
+
   await runFallbackLoop({
     maxRetries: MAX_RETRIES,
     state,
@@ -925,8 +931,6 @@ export async function handleMessages(req: Request, res: Response): Promise<void>
     abortInFlight: () => { hedgeAbort.abort(newHedgeAbortError()); hedgeAbort = new AbortController(); },
     streaming: stream === true,
     route: () => {
-      // Task-type routing (#1127): same header/derivation as /chat/completions.
-      const taskType = resolveTaskType(req, tools, messages);
       // #507: inflate the routing estimate from any provider-reported REQUESTED
       // size latched onto state so the existing size gates in router.ts skip
       // low-TPM / small-context models on retry.
@@ -941,7 +945,7 @@ export async function handleMessages(req: Request, res: Response): Promise<void>
         try {
           await streamCompletion(res, route, messages, routeOptions, {
             start, attempt, attemptLog, clientGone: () => clientGone, estimatedInputTokens, tools, pinnedModelId,
-            sessionId, sessionMessages, pinned: resolved.pinned, stickyScope, strategyKey, disarmHedge: dispatchCtx.disarmHedge, state, clientMaxTokens,
+            sessionId, sessionMessages, pinned: resolved.pinned, stickyScope, strategyKey, disarmHedge: dispatchCtx.disarmHedge, state, clientMaxTokens, taskType,
             onCommit: () => { contentCommitted = true; stopKeepalive(); },
           });
           return 'done';
@@ -1043,7 +1047,7 @@ export async function handleMessages(req: Request, res: Response): Promise<void>
 
       res.setHeader('X-Routed-Via', routedViaValue(route.platform, route.modelId));
       setFallbackHeaders(res, attempt, attemptLog);
-      logRequest(route.platform, route.modelId, route.keyId, 'success', promptTokens, completionTokens, Date.now() - start, null, null, pinnedModelId, null, 'http');
+      logRequest(route.platform, route.modelId, route.keyId, 'success', promptTokens, completionTokens, Date.now() - start, null, null, pinnedModelId, null, 'http', null, taskType, respText.slice(0, 2000) || null);
       res.json(anthropicResponse);
       return 'done';
     },
@@ -1109,6 +1113,8 @@ interface StreamCtx {
   clientMaxTokens?: number;
   /** Stop the pre-content keep-alive interval the moment message_start commits. */
   onCommit?: () => void;
+  /** Task type of the request, for refusal learning (logRequest's taskType). */
+  taskType?: 'code' | 'chat';
 }
 
 // Consume the provider's OpenAI-style stream and re-emit it as the Anthropic
@@ -1131,6 +1137,9 @@ async function streamCompletion(
   let textBlockIndex = -1;
   let nextIndex = 0;
   let outputChars = 0;
+  // Bounded head of the streamed answer (first 2000 chars) for refusal
+  // learning only. Never persisted; logRequest drops it after the check.
+  let streamTextSample = '';
   let upstreamFinish: string | null = null;
   let upstreamUsage: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | undefined;
   // #1589: classifier results arriving on a stream chunk, carried to
@@ -1208,6 +1217,9 @@ async function streamCompletion(
   // Commit (if needed), open the text block (if needed), and stream `text`.
   const emitText = (text: string) => {
     ensureMessageStart();
+    if (streamTextSample.length < 2000) {
+      streamTextSample += text.slice(0, 2000 - streamTextSample.length);
+    }
     if (!textBlockOpen) {
       flushThinking(); // thinking block precedes the text block
       textBlockIndex = nextIndex++;
@@ -1447,7 +1459,7 @@ async function streamCompletion(
 
     recordUpstreamSuccess(route, upstreamUsage?.total_tokens ?? inputTokens + outputTokens, ctx.state);
     if (!ctx.pinned || ctx.stickyScope) setStickyModel(ctx.sessionMessages, route.modelDbId, ctx.sessionId, ctx.stickyScope ?? ctx.strategyKey);
-    logRequest(route.platform, route.modelId, route.keyId, 'success', inputTokens, outputTokens, Date.now() - ctx.start, null, null, ctx.pinnedModelId, null, 'http');
+    logRequest(route.platform, route.modelId, route.keyId, 'success', inputTokens, outputTokens, Date.now() - ctx.start, null, null, ctx.pinnedModelId, null, 'http', null, ctx.taskType, streamTextSample || null);
   } catch (err: any) {
     if (err instanceof StreamAlreadyStarted) throw err;
     // Client abort mid-stream: the pump's own `if (ctx.clientGone()) break`

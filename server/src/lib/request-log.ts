@@ -1,6 +1,7 @@
 import { getDb } from '../db/index.js';
 import { pruneRequestAnalytics } from '../services/request-retention.js';
 import { noteBudgetAlerts } from '../services/budget-alerts.js';
+import { noteCodingRefusal } from '../services/coding-refusals.js';
 import { getClientContext } from './client-context.js';
 import { noteRequestRowId, terminalRequestRowId, type RequestTrace } from './attempt-trace.js';
 
@@ -115,9 +116,18 @@ export function logRequest(
   // model — written only when the failure-attribution setting is on; NULL
   // everywhere else, including every success row and every historical row.
   failureAttribution: string | null = null,
+  // Task type of the request, for refusal learning: only code tasks can
+  // accrue coding-refusal strikes. NULL/undefined means "not a code task".
+  taskType: 'code' | 'chat' | null = null,
+  // Bounded head of the response text (first ~2000 chars), for refusal
+  // learning only. Never persisted: it is read by noteCodingRefusal and
+  // dropped. NULL when the caller has no text in scope (streaming paths
+  // pass a bounded sample; legacy /v1/completions passes nothing).
+  responseTextSample: string | null = null,
 ): boolean {
   try {
     const db = getDb();
+    const modelDbId = resolveModelDbId(db, platform, modelId, keyId);
     // Caller identity from the request-scoped context (set by the express
     // middleware); null when logging happens outside an HTTP request.
     const client = getClientContext();
@@ -125,7 +135,7 @@ export function logRequest(
       const insert = db.prepare(`
         INSERT INTO requests (platform, model_id, key_id, status, input_tokens, output_tokens, latency_ms, error, ttfb_ms, requested_model, served_model, client_ip, client_user_agent, client_agent, caller, model_db_id, failure_attribution)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(platform, modelId, keyId, status, inputTokens, outputTokens, latencyMs, error, ttfbMs, requestedModel, servedModel, client.ip, client.userAgent, client.agent, caller, resolveModelDbId(db, platform, modelId, keyId), failureAttribution);
+      `).run(platform, modelId, keyId, status, inputTokens, outputTokens, latencyMs, error, ttfbMs, requestedModel, servedModel, client.ip, client.userAgent, client.agent, caller, modelDbId, failureAttribution);
 
       // Report the row id back to the fallback loop's attempt trace (if one is
       // active): the LAST id noted during a loop run is the terminal row the
@@ -163,6 +173,13 @@ export function logRequest(
     // compare this key's month usage to its caps and log a threshold event
     // (80%/100%, once each per month). Never throws.
     if (status === 'success' && keyId != null) noteBudgetAlerts(keyId);
+
+    // Refusal learning: a successful response to a code task that refuses to
+    // code accrues a strike for the model; 3 strikes clear its coding flag.
+    // Never throws, and the sample text is never persisted.
+    if (status === 'success' && taskType === 'code' && responseTextSample) {
+      noteCodingRefusal(modelDbId, platform, modelId, responseTextSample);
+    }
     return true;
   } catch (e) {
     console.error('Failed to log request:', e);

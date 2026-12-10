@@ -77,8 +77,8 @@ describe('Anthropic tool_result images (#2177)', () => {
     const db = getDb();
     const id = Number(db.prepare(`
       INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, size_label,
-                          rpm_limit, rpd_limit, tpm_limit, tpd_limit, monthly_token_budget, context_window, enabled, supports_vision, supports_tools)
-      VALUES (?, ?, ?, 5, 5, 'Large', 100, NULL, NULL, NULL, '~10M', 131072, 1, ?, 1)
+                          rpm_limit, rpd_limit, tpm_limit, tpd_limit, monthly_token_budget, context_window, enabled, supports_vision, supports_tools, supports_coding)
+      VALUES (?, ?, ?, 5, 5, 'Large', 100, NULL, NULL, NULL, '~10M', 131072, 1, ?, 1, 1)
     `).run(platform, modelId, modelId, vision ? 1 : 0).lastInsertRowid);
     db.prepare('INSERT INTO fallback_config (model_db_id, priority, enabled) VALUES (?, ?, 1)').run(id, priority);
     addToActiveChain(id, priority);

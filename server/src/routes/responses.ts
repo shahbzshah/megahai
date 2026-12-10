@@ -1287,6 +1287,12 @@ export async function handleResponses(req: Request, res: Response): Promise<void
   const routingPick = await applyDecisionRouting(messages, { pinned: !isAutoModel(routedModel) || preferredModel != null, preset: resolvedChain?.strategyOverride, signal: clientAbort.signal });
   if (routingPick && !res.headersSent) res.setHeader('X-FreeLLM-Routing-Strategy', routingStrategyHeader(routingPick));
 
+  // Task-type routing (#1127): same header/derivation as /chat/completions.
+  // Hoisted out of route(): the dispatch closures below also need it, for
+  // refusal learning (logRequest's taskType), and the request never changes
+  // across failover attempts.
+  const taskType = resolveTaskType(req, tools, messages);
+
   await runFallbackLoop({
     maxRetries: MAX_RETRIES,
     state,
@@ -1297,8 +1303,6 @@ export async function handleResponses(req: Request, res: Response): Promise<void
     abortInFlight: () => { hedgeAbort.abort(newHedgeAbortError()); hedgeAbort = new AbortController(); },
     streaming: stream === true,
     route: () => {
-      // Task-type routing (#1127): same header/derivation as /chat/completions.
-      const taskType = resolveTaskType(req, tools, messages);
       // #507: inflate the routing estimate from any provider-reported REQUESTED
       // size latched onto state so the existing size gates in router.ts skip
       // low-TPM / small-context models on retry.
@@ -1643,7 +1647,7 @@ export async function handleResponses(req: Request, res: Response): Promise<void
             inputTokens,
             outputTokens,
           });
-          logRequest(route.platform, route.modelId, route.keyId, 'success', inputTokens, outputTokens, Date.now() - start, null, ttfbMs, null, null, 'http');
+          logRequest(route.platform, route.modelId, route.keyId, 'success', inputTokens, outputTokens, Date.now() - start, null, ttfbMs, null, null, 'http', null, taskType, msgText.slice(0, 2000) || null);
           return 'done';
         } catch (streamErr: any) {
           // Client abort mid-stream: the pump's own `if (clientGone) break`
@@ -1787,7 +1791,7 @@ export async function handleResponses(req: Request, res: Response): Promise<void
         inputTokens: promptTokens,
         outputTokens: completionTokens,
       });
-      logRequest(route.platform, route.modelId, route.keyId, 'success', promptTokens, completionTokens, Date.now() - start, null, null, null, null, 'http');
+      logRequest(route.platform, route.modelId, route.keyId, 'success', promptTokens, completionTokens, Date.now() - start, null, null, null, null, 'http', null, taskType, text.slice(0, 2000) || null);
       return 'done';
     },
     logFailure: (route, err, attempt) => {

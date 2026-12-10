@@ -21,6 +21,16 @@ interface CapabilityFamily {
   pattern: RegExp;
   vision?: true;
   tools?: true;
+  /**
+   * Vendor documents this family as a coding model (a dedicated code model,
+   * not a general chat model that happens to code). The coding gate's seed
+   * treats every general chat model as coding-capable by default (the catalog
+   * carries no coding signal, and a narrow allowlist would exclude models
+   * that demonstrably serve code — SEA-LION, Llama 3.3, Nemotron); this flag
+   * names the known coders explicitly so the list is queryable and the
+   * default can tighten later without re-deriving it.
+   */
+  coding?: true;
   /** Vendor documentation or official model card for this family. */
   source: string;
 }
@@ -53,15 +63,27 @@ export const DOCUMENTED_CAPABILITY_FAMILIES: readonly CapabilityFamily[] = [
   { pattern: /^mistral-small-(?:2503|2506)$/, vision: true, tools: true, source: 'https://docs.mistral.ai/models/mistral-small-3-2-25-06' },
   { pattern: /^mistral-medium-(?:2505|2508|3-5|latest)$/, vision: true, tools: true, source: 'https://docs.mistral.ai/models/mistral-medium-3-5-26-04' },
   { pattern: /^mistral-large-2512$/, vision: true, tools: true, source: 'https://docs.mistral.ai/models/mistral-large-3-25-12' },
-  { pattern: /^codestral-(?:2508|latest)$/, tools: true, source: 'https://docs.mistral.ai/models/codestral-25-08' },
-  { pattern: /^devstral-(?:2512|latest|medium-latest)$/, tools: true, source: 'https://docs.mistral.ai/models/devstral-2-25-12' },
+  { pattern: /^codestral-(?:2508|latest)$/, tools: true, coding: true, source: 'https://docs.mistral.ai/models/codestral-25-08' },
+  { pattern: /^devstral-(?:2512|latest|medium-latest|medium)$/, tools: true, coding: true, source: 'https://docs.mistral.ai/models/devstral-2-25-12' },
+  // Mistral Code is Mistral's coding assistant model; the vendor's models
+  // index documents it (the per-model page 404s at time of writing).
+  { pattern: /^mistral-code(?:-fim)?-latest$/, tools: true, coding: true, source: 'https://docs.mistral.ai/models/' },
   { pattern: /^(?:open-)?mistral-nemo(?:-2407)?$/, tools: true, source: 'https://docs.mistral.ai/capabilities/function_calling/' },
   // Qwen open-weight cards: "Causal Language Model with Vision Encoder" + tool calling.
   { pattern: /^qwen3\.[568]-(?:0\.8b|2b|4b|9b|27b|35b-a3b|122b-a10b|397b-a17b)$/, vision: true, tools: true, source: 'https://huggingface.co/Qwen/Qwen3.6-27B' },
   { pattern: /^qwen3-vl-(?:\d+b|\d+b-a\d+b)-(?:instruct|thinking)$/, vision: true, tools: true, source: 'https://huggingface.co/Qwen/Qwen3-VL-235B-A22B-Instruct' },
   { pattern: /^qwen2\.5-vl-(?:3b|7b|32b|72b)-instruct$/, vision: true, source: 'https://huggingface.co/Qwen/Qwen2.5-VL-72B-Instruct' },
   { pattern: /^qwen3-(?:\d+b|\d+b-a\d+b)(?:-instruct-2507|-thinking-2507)?$/, tools: true, source: 'https://qwen.readthedocs.io/en/latest/framework/function_call.html' },
-  { pattern: /^qwen3-coder-(?:30b-a3b|480b-a35b)-instruct$/, tools: true, source: 'https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct' },
+  { pattern: /^qwen3-coder-(?:30b-a3b|480b-a35b)-instruct$/, tools: true, coding: true, source: 'https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct' },
+  // Relay aliases of the same Qwen3-Coder family seen in the live catalog
+  // (septor's free alias, aclide's plus alias, electronhub's typo'd 30B id).
+  { pattern: /^qwen3-coder(?:-plus)?$/, coding: true, source: 'https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct' },
+  { pattern: /^qwen3-coder-30-a3b-instruct$/, coding: true, source: 'https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct' },
+  { pattern: /^qwen2\.5-coder-(?:1\.5b|3b|7b|14b|32b)-instruct$/, coding: true, source: 'https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct' },
+  // ElectronHub's prefixed id for the same 32B model.
+  { pattern: /^qwen-2\.5-coder-32b-instruct$/, coding: true, source: 'https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct' },
+  { pattern: /^deepseek-coder-v2-(?:lite-instruct|instruct)$/, coding: true, source: 'https://huggingface.co/deepseek-ai/DeepSeek-Coder-V2-Lite-Instruct' },
+  { pattern: /^north-mini-code-1-0$/, coding: true, source: 'https://docs.cohere.com/docs/models' },
   { pattern: /^qwen3-next-80b-a3b-(?:instruct|thinking)$/, tools: true, source: 'https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct' },
   // DeepSeek: Tool Calls on every API model; V4 Pro has no image input.
   { pattern: /^deepseek-(?:v3|v3-0324|v3\.1|v3\.2|v4-pro|v4-flash|v4\.1-flash)$/, tools: true, source: 'https://api-docs.deepseek.com/quick_start/pricing' },
@@ -97,6 +119,8 @@ export function modelIdentity(modelId: string): string {
 export interface DocumentedCapabilities {
   vision: boolean;
   tools: boolean;
+  /** The vendor documents this model as a dedicated coding model. */
+  coding: boolean;
 }
 
 /** What the vendor documents for this model id (false = not in the table). */
@@ -104,12 +128,38 @@ export function documentedCapabilities(modelId: string): DocumentedCapabilities 
   const identity = modelIdentity(modelId);
   let vision = false;
   let tools = false;
+  let coding = false;
   for (const family of DOCUMENTED_CAPABILITY_FAMILIES) {
     if (!family.pattern.test(identity)) continue;
     if (family.vision) vision = true;
     if (family.tools) tools = true;
+    if (family.coding) coding = true;
   }
-  return { vision, tools };
+  return { vision, tools, coding };
+}
+
+/**
+ * Coding-capable seed value for a model. The catalog carries no coding
+ * signal, so this is a default rule, not a vendor statement: every general
+ * chat model starts coding-capable (a narrow allowlist of the 21 code-named
+ * rows would exclude models that demonstrably serve code — SEA-LION Qwen,
+ * Llama 3.3 70B, Nemotron, Mistral Small — and shrink the auto pool by
+ * ~70%). Only the rows that cannot be chat models start at 0:
+ *  - a non-text modality (audio/image/video rows live in media_models, but
+ *    a stray one must never be gated into a code pool),
+ *  - safety classifiers (guard / safeguard / nemoguard / prompt-guard /
+ *    SEA-Guard / content-safety / topic-control), which answer with
+ *    classifications, not code,
+ *  - community uploads (somebody's own deployment, not the vendor model).
+ * Refusal learning strips the flag from models that actually refuse code,
+ * and the operator can correct any model by hand on the Models page.
+ */
+export function isCodingCapableByDefault(modelId: string, modality?: string | null): boolean {
+  if (modality != null && modality !== 'text') return false;
+  const identity = modelIdentity(modelId);
+  if (/(?:^|\/)community\//.test(identity)) return false;
+  if (/guard|content-safety|topic-control/.test(identity)) return false;
+  return true;
 }
 
 /**
@@ -122,16 +172,21 @@ export function resolveCapabilityFlag(catalogValue: boolean | null | undefined, 
   return documented ? 1 : 0;
 }
 
-/** Both flags of a catalog chat row, resolved as resolveCapabilityFlag does. */
+/** All three flags of a catalog chat row, resolved as resolveCapabilityFlag does. */
 export function resolveCatalogCapabilities(row: {
   modelId: string;
+  modality?: string | null;
   supportsVision?: boolean | null;
   supportsTools?: boolean | null;
-}): { supportsVision: 0 | 1; supportsTools: 0 | 1 } {
+}): { supportsVision: 0 | 1; supportsTools: 0 | 1; supportsCoding: 0 | 1 } {
   const needsTable = typeof row.supportsVision !== 'boolean' || typeof row.supportsTools !== 'boolean';
-  const documented = needsTable ? documentedCapabilities(row.modelId) : { vision: false, tools: false };
+  const documented = needsTable ? documentedCapabilities(row.modelId) : { vision: false, tools: false, coding: false };
   return {
     supportsVision: resolveCapabilityFlag(row.supportsVision, documented.vision),
     supportsTools: resolveCapabilityFlag(row.supportsTools, documented.tools),
+    // No catalog field for coding, so the default rule decides (see
+    // isCodingCapableByDefault); the documented table only names the known
+    // coders for auditability, it never gates the seed.
+    supportsCoding: isCodingCapableByDefault(row.modelId, row.modality) ? 1 : 0,
   };
 }

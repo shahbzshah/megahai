@@ -85,6 +85,10 @@ export interface SettingsRailProps {
   webSearchUnavailableHint?: string
   /** Enabled engines in failover order, e.g. "Tavily → Exa". */
   webSearchChain: string
+  /** Coding mode: route only to coding-capable models (auto:code). Only
+   *  applies while the model picker is on Auto; a pinned model is never gated. */
+  codingMode: boolean
+  onCodingModeChange: (enabled: boolean) => void
 }
 
 function SamplingControlRow({
@@ -294,6 +298,8 @@ export function SettingsRail({
   webSearchAvailable,
   webSearchUnavailableHint,
   webSearchChain,
+  codingMode,
+  onCodingModeChange,
 }: SettingsRailProps) {
   const { t } = useI18n()
   // Anything the collapsed strip should own up to: a system prompt riding on
@@ -301,7 +307,7 @@ export function SettingsRail({
   // counts once it is moved off the Playground's own starting point.
   const reasoningTweaked = reasoning !== null
     && (reasoning.choice.effort !== DEFAULT_EFFORT || reasoning.choice.budgetOn)
-  const tweaked = samplingActiveCount(sampling) > 0 || reasoningTweaked || systemPrompt.trim().length > 0 || webSearch
+  const tweaked = samplingActiveCount(sampling) > 0 || reasoningTweaked || systemPrompt.trim().length > 0 || webSearch || codingMode
 
   return (
     <div
@@ -364,6 +370,29 @@ export function SettingsRail({
                 ) : undefined
               }
             />
+          </div>
+
+          {/* Coding mode: send auto:code so only coding-capable models are
+              considered. Only applies while the picker is on Auto — a pinned
+              model is the operator's own choice and is never gated. */}
+          <div className="space-y-2">
+            <div className="space-y-0.5">
+              <span className="block text-xs font-medium">{t('playground.coding')}</span>
+              <p className="text-[11px] leading-snug text-muted-foreground">
+                {t('playground.codingHelp')}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <label htmlFor="playground-coding" className="flex-1 text-xs">
+                {t('playground.coding')}
+              </label>
+              <Switch
+                id="playground-coding"
+                size="sm"
+                checked={codingMode}
+                onCheckedChange={onCodingModeChange}
+              />
+            </div>
           </div>
 
           {/* Which speech-to-text model the mic uses. Auto lets the router pick

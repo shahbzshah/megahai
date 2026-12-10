@@ -5,8 +5,10 @@
 // budget/speed-sensitive. The declared header is the strongest signal; when it
 // is absent or `auto`, a cheap bounded rule derives the type from the request
 // shape (tool-bearing requests → code; code markers in the last user message →
-// code). The result is a SOFT preference: capability gates and the failover
-// chain are untouched, and `undefined` means "leave the preset weights alone".
+// code). The result biases the weights AND, for code tasks, gates auto routing
+// to coding-capable models (router.ts requireCoding) — unless the client pinned
+// a model by name, which is never gated. `undefined` means "leave the preset
+// weights alone".
 
 import type { Request } from 'express';
 import type { ChatMessage } from '@freellmapi/shared/types.js';
@@ -86,6 +88,18 @@ export function deriveTaskType(tools: unknown[] | undefined, messages: ChatMessa
 }
 
 /**
+ * The `auto:code` model alias is a task gate, not a strategy preset: asking
+ * for it forces task=code through the same path the header feeds, so the
+ * router's coding gate applies. `auto` (and every other `auto:<axis>` alias)
+ * carries no task signal. Used by resolveTaskType and by inbound-chat, which
+ * has no request header to read.
+ */
+export function taskTypeFromModel(model: unknown): 'code' | undefined {
+  if (typeof model !== 'string') return undefined;
+  return model.trim().toLowerCase() === 'auto:code' ? 'code' : undefined;
+}
+
+/**
  * Resolve the effective task bias for a request: the explicit header wins;
  * `auto` falls back to derivation. Returns undefined when there is no signal
  * worth biasing for — callers then leave the routing weights untouched, so the
@@ -100,5 +114,8 @@ export function resolveTaskType(
 ): 'code' | 'chat' | undefined {
   const declared = parseTaskTypeHeader(req);
   if (declared === 'code' || declared === 'chat') return declared;
+  // The model alias outranks derivation: a client that asked for `auto:code`
+  // means code even when the message has no code markers.
+  if (taskTypeFromModel((req as { body?: { model?: unknown } }).body?.model) === 'code') return 'code';
   return deriveTaskType(tools, messages) === 'code' ? 'code' : undefined;
 }

@@ -16,7 +16,7 @@ it('/v1/messages learns an output ceiling from a max_tokens rejection and clamps
   db.prepare('UPDATE models SET enabled = 0').run();
   db.prepare('DELETE FROM profile_models').run();
   for (const index of [0, 1]) {
-    const id = Number(db.prepare("INSERT INTO models(platform,model_id,display_name,intelligence_rank,speed_rank,size_label,context_window,enabled,supports_tools) VALUES ('groq',?,?,1,1,'Large',262144,1,1)")
+    const id = Number(db.prepare("INSERT INTO models(platform,model_id,display_name,intelligence_rank,speed_rank,size_label,context_window,enabled,supports_tools,supports_coding) VALUES ('groq',?,?,1,1,'Large',262144,1,1,1)")
       .run('cap-test-' + index, 'Cap test ' + index).lastInsertRowid);
     db.prepare('INSERT INTO profile_models(profile_id,model_db_id,priority,enabled) SELECT id,?,?,1 FROM profiles').run(id, index);
   }

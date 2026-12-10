@@ -294,6 +294,17 @@ export default function PlaygroundPage() {
     setWebSearch(enabled)
     localStorage.setItem('playground.webSearch', enabled ? '1' : '0')
   }
+  // Coding mode: route only to coding-capable models (auto:code). A preference
+  // like the web-search knob, so it is remembered here rather than per
+  // conversation. Only applies while the picker is on Auto — a pinned model is
+  // the operator's own choice and is never gated.
+  const [codingMode, setCodingMode] = useState<boolean>(
+    () => localStorage.getItem('playground.coding') === '1',
+  )
+  const updateCodingMode = (enabled: boolean) => {
+    setCodingMode(enabled)
+    localStorage.setItem('playground.coding', enabled ? '1' : '0')
+  }
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [selectedModel, setSelectedModel] = useState<string>(
@@ -933,6 +944,13 @@ export default function PlaygroundPage() {
         ...reasoningRequestParams(reasoningChoice),
       }
       if (selectedModel !== 'auto') body.model = selectedModel
+      // Coding mode (rail toggle): send auto:code so the router only
+      // considers coding-capable models, and say so in the task header too.
+      // Only while the picker is on Auto — a pinned model is never gated.
+      if (codingMode && selectedModel === 'auto') {
+        body.model = 'auto:code'
+        headers['x-freellm-task-type'] = 'code'
+      }
       // Everything streams: fusion so you can watch the panel and the judge
       // arrive, every other model so the answer appears token by token instead
       // of after a silent minute.
@@ -1411,6 +1429,8 @@ export default function PlaygroundPage() {
         webSearchAvailable={webSearchAvailable}
         webSearchUnavailableHint={webSearchUnavailableHint}
         webSearchChain={usableEngines.map(e => e.displayName).join(' → ')}
+        codingMode={codingMode}
+        onCodingModeChange={updateCodingMode}
       />
       )}
     </div>

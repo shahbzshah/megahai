@@ -31,6 +31,10 @@ export interface FallbackEntry {
   contextWindow?: number | null
   supportsVision: boolean
   supportsTools: boolean
+  // Coding-capable: the router's code gate only considers flagged models for
+  // code tasks. Seeded from the catalog default; corrected by the operator on
+  // the model page or by refusal learning.
+  supportsCoding: boolean
   source?: 'catalog' | 'custom' | 'discovered'
   keyId?: number | null
   keyLabel?: string | null

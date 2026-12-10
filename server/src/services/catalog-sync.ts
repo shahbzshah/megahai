@@ -565,7 +565,7 @@ function applyCatalogInner(db: Db, catalog: Catalog): NonNullable<SyncResult['co
       display_name = @displayName, intelligence_rank = @intelligenceRank, speed_rank = @speedRank,
       size_label = @sizeLabel, rpm_limit = @rpm, rpd_limit = @rpd, tpm_limit = @tpm, tpd_limit = @tpd,
       monthly_token_budget = @monthlyTokenBudget, context_window = @contextWindow,
-      supports_vision = @supportsVision, supports_tools = @supportsTools,
+      supports_vision = @supportsVision, supports_tools = @supportsTools, supports_coding = @supportsCoding,
       enabled = @enabled
     WHERE id = @id
   `);
@@ -573,10 +573,10 @@ function applyCatalogInner(db: Db, catalog: Catalog): NonNullable<SyncResult['co
   const insertModel = db.prepare(`
     INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, size_label,
                         rpm_limit, rpd_limit, tpm_limit, tpd_limit, monthly_token_budget, context_window,
-                        enabled, supports_vision, supports_tools, source)
+                        enabled, supports_vision, supports_tools, supports_coding, source)
     VALUES (@platform, @modelId, @displayName, @intelligenceRank, @speedRank, @sizeLabel,
             @rpm, @rpd, @tpm, @tpd, @monthlyTokenBudget, @contextWindow,
-            @enabled, @supportsVision, @supportsTools, 'catalog')
+            @enabled, @supportsVision, @supportsTools, @supportsCoding, 'catalog')
   `);
 
   // Generative-media models go to their own table (never the chat router's pool).

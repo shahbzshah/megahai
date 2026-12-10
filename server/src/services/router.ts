@@ -166,6 +166,7 @@ export function summarizeExhaustion(
     else if (l.includes('< estimated')) bump('prompt too large for the model');
     else if (l.includes('no vision support')) bump('model lacks vision');
     else if (l.includes('no tool-calling support')) bump('model lacks tool-calling');
+    else if (l.includes('no coding support')) bump('model lacks coding');
     else if (l.includes('drops response_format')) bump('platform cannot honor response_format');
     else if (/ruled out|already-failed/.test(l)) bump('failed earlier this request');
     else if (/cooldown|rpm|rpd|tpm|tpd|provider-daily-cap/.test(l)) bump('rate-limited or on cooldown');
@@ -178,6 +179,7 @@ export function summarizeExhaustion(
     'prompt too large for the model',
     'model lacks vision',
     'model lacks tool-calling',
+    'model lacks coding',
     'platform cannot honor response_format',
     'failed earlier this request',
     'unsupported provider',
@@ -224,6 +226,11 @@ export interface ChainRow {
   tpd_limit: number | null;
   supports_vision: number;
   supports_tools: number;
+  // Coding-capable (1 = the model may serve code tasks; 0 = the code gate
+  // excludes it from auto routing). Seeded by migration 20261210 from the
+  // default rule in lib/model-capabilities.ts; corrected by the operator on
+  // the Models page or by refusal learning.
+  supports_coding: number;
   context_window: number | null;
   // Custom models bind to the api_keys row carrying their endpoint (#212);
   // NULL for built-in platforms.
@@ -1507,7 +1514,7 @@ function getActiveChain(db: Db): ChainRow[] {
              m.platform, m.model_id, m.display_name, m.intelligence_rank,
              m.size_label, m.monthly_token_budget,
              m.rpm_limit, m.rpd_limit, m.tpm_limit, m.tpd_limit, m.supports_vision,
-             m.supports_tools, m.context_window, m.key_id, m.endpoint_scope
+             m.supports_tools, m.supports_coding, m.context_window, m.key_id, m.endpoint_scope
       FROM profile_models pm
       JOIN models m ON m.id = pm.model_db_id AND m.enabled = 1
       JOIN profiles p ON p.id = pm.profile_id
@@ -1521,7 +1528,7 @@ function getActiveChain(db: Db): ChainRow[] {
              m.platform, m.model_id, m.display_name, m.intelligence_rank,
              m.size_label, m.monthly_token_budget,
              m.rpm_limit, m.rpd_limit, m.tpm_limit, m.tpd_limit, m.supports_vision,
-             m.supports_tools, m.context_window, m.key_id, m.endpoint_scope
+             m.supports_tools, m.supports_coding, m.context_window, m.key_id, m.endpoint_scope
       FROM fallback_config fc
       JOIN models m ON m.id = fc.model_db_id AND m.enabled = 1
       ORDER BY fc.priority ASC
@@ -1541,7 +1548,7 @@ function getChainByProfileName(db: Db, name: string): ChainRow[] | null {
            m.platform, m.model_id, m.display_name, m.intelligence_rank,
            m.size_label, m.monthly_token_budget,
            m.rpm_limit, m.rpd_limit, m.tpm_limit, m.tpd_limit, m.supports_vision,
-           m.supports_tools, m.context_window, m.key_id, m.endpoint_scope
+           m.supports_tools, m.supports_coding, m.context_window, m.key_id, m.endpoint_scope
     FROM profile_models pm
     JOIN models m ON m.id = pm.model_db_id AND m.enabled = 1
     JOIN profiles p ON p.id = pm.profile_id
@@ -1564,7 +1571,7 @@ function getChainByGlobalSort(db: Db, globalAxis: string): ChainRow[] {
            m.platform, m.model_id, m.display_name, m.intelligence_rank,
            m.size_label, m.monthly_token_budget,
            m.rpm_limit, m.rpd_limit, m.tpm_limit, m.tpd_limit, m.supports_vision,
-           m.supports_tools, m.context_window, m.key_id, m.endpoint_scope
+           m.supports_tools, m.supports_coding, m.context_window, m.key_id, m.endpoint_scope
     FROM models m
     LEFT JOIN fallback_config fc ON fc.model_db_id = m.id
     ${profileId != null ? 'LEFT JOIN profile_models pm ON pm.profile_id = ? AND pm.model_db_id = m.id' : ''}
@@ -1615,6 +1622,14 @@ export function resolveRoutingChain(modelString: string | undefined): ResolvedCh
   const suffix = lower.slice('auto:'.length).trim();
   if (!suffix) {
     return { chain: activeChainOrThrow(db), strategyKey: 'auto' };
+  }
+
+  // `auto:code` is a task gate, not a strategy preset: it routes the active
+  // chain (default strategy) but forces task=code, so routeRequest's coding
+  // gate only considers coding-capable models. Handled before the profile
+  // lookup — otherwise it falls through to "Profile 'code' not found".
+  if (suffix === 'code') {
+    return { chain: activeChainOrThrow(db), strategyKey: 'auto:code' };
   }
 
   const globalAxis = GLOBAL_SORT_ALIASES[suffix];
@@ -2036,7 +2051,7 @@ function getModelChainRow(db: Db, modelDbId: number): ChainRow | undefined {
            m.platform, m.model_id, m.display_name, m.intelligence_rank,
            m.size_label, m.monthly_token_budget,
            m.rpm_limit, m.rpd_limit, m.tpm_limit, m.tpd_limit, m.supports_vision,
-           m.supports_tools, m.context_window, m.key_id, m.endpoint_scope
+           m.supports_tools, m.supports_coding, m.context_window, m.key_id, m.endpoint_scope
     FROM models m
     WHERE m.id = ? AND m.enabled = 1
   `).get(modelDbId) as ChainRow | undefined;
@@ -2242,7 +2257,7 @@ export function resolveModelGroupCandidates(
              m.platform, m.model_id, m.display_name, m.intelligence_rank,
              m.size_label, m.monthly_token_budget,
              m.rpm_limit, m.rpd_limit, m.tpm_limit, m.tpd_limit, m.supports_vision,
-             m.supports_tools, m.context_window, m.key_id, m.endpoint_scope
+             m.supports_tools, m.supports_coding, m.context_window, m.key_id, m.endpoint_scope
       FROM models m
       LEFT JOIN fallback_config fc ON fc.model_db_id = m.id
       WHERE m.id = ? AND m.enabled = 1 AND NOT ${retiredUpstreamSwitchedOffSql(null)}
@@ -2253,7 +2268,7 @@ export function resolveModelGroupCandidates(
              m.platform, m.model_id, m.display_name, m.intelligence_rank,
              m.size_label, m.monthly_token_budget,
              m.rpm_limit, m.rpd_limit, m.tpm_limit, m.tpd_limit, m.supports_vision,
-             m.supports_tools, m.context_window, m.key_id, m.endpoint_scope
+             m.supports_tools, m.supports_coding, m.context_window, m.key_id, m.endpoint_scope
       FROM models m
       LEFT JOIN profile_models pm ON pm.profile_id = ? AND pm.model_db_id = m.id
       LEFT JOIN fallback_config fc ON fc.model_db_id = m.id
@@ -2468,6 +2483,8 @@ export function resolveFusionCandidate(
  * @param requireVision - only consider models that accept image input (#118)
  * @param requireTools - only consider models that emit structured tool_calls
  * @param skipPlatforms - platforms ruled out for the rest of this request (#788)
+ * @param task - 'code' gates auto routing to coding-capable models, unless
+ *   the client pinned a model (explicitModel) — see requireCoding below.
  * @param strategyOverride - score the chain under this preset instead of the
  *   global one. Set by the `auto:<axis>` aliases (ResolvedChain.strategyOverride,
  *   #1628); leave unset everywhere else.
@@ -2490,6 +2507,19 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
   if (strategy !== 'priority') refreshStatsCache(db);
 
   const chain = rawChain.filter(e => e.enabled);
+
+  // Coding gate: a code task on auto routing only considers models flagged
+  // coding-capable (supports_coding). An explicitly pinned model is the
+  // client's own choice and is never gated — the pin bypasses the gate the
+  // same way it bypasses the bandit order. A sticky/preferred model IS
+  // gated, like vision: don't pin a code turn to a model that refuses it.
+  // Note some callers pass the raw requested label as explicitModel
+  // (responses.ts: 'auto' / 'auto:code' for auto routing), so 'auto' and
+  // 'auto:*' count as unpinned here — only a concrete model id is a pin.
+  const isExplicitPin = explicitModel != null
+    && explicitModel.trim().toLowerCase() !== 'auto'
+    && !explicitModel.trim().toLowerCase().startsWith('auto:');
+  const requireCoding = task === 'code' && !isExplicitPin;
 
   const sortedChain = orderChain(chain, strategy, true, task);
 
@@ -2524,6 +2554,7 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
       if (skipPlatforms?.has(e.platform)) return false;
       if (requireVision && !e.supports_vision) return false;
       if (requireTools && !e.supports_tools) return false;
+      if (requireCoding && !e.supports_coding) return false;
       // Never spend the exploration slot on a model that keeps rejecting tool
       // requests (#1230); it stays reachable at the back of the main walk.
       if (requireTools && isToolBenched(e.platform, e.model_id, e.endpoint_scope)) return false;
@@ -2559,7 +2590,7 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
                m.platform, m.model_id, m.display_name, m.intelligence_rank,
                m.size_label, m.monthly_token_budget,
                m.rpm_limit, m.rpd_limit, m.tpm_limit, m.tpd_limit, m.supports_vision,
-               m.supports_tools, m.context_window, m.key_id, m.endpoint_scope
+               m.supports_tools, m.supports_coding, m.context_window, m.key_id, m.endpoint_scope
         FROM models m
         WHERE m.id = ? AND m.enabled = 1
           AND NOT ${retiredUpstreamSwitchedOffSql(getActiveProfileId(db))}
@@ -2661,6 +2692,12 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
     // reasoning as vision above.
     if (requireTools && !entry.supports_tools) { diag.push(`${label}: no tool-calling support`); continue; }
 
+    // Code tasks skip models that aren't flagged coding-capable. Applies to
+    // sticky models too, like vision: don't pin a code turn to a model that
+    // refuses it. An explicitly pinned model never reaches this gate
+    // (requireCoding is false then), so naming a model still works.
+    if (requireCoding && !entry.supports_coding) { diag.push(`${label}: no coding support`); continue; }
+
     // Structured-output routing (#514 follow-up): when the request carries a
     // response_format, skip platforms whose param policy can't even receive it
     // (the param would be dropped before send, so the model would answer in
@@ -2713,7 +2750,9 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
   throw new RouteError(
     requireVision
       ? summary.replace(/^All models exhausted/, 'All vision-capable models are rate-limited or unavailable for this image request')
-      : summary,
+      : requireCoding
+        ? summary.replace(/^All models exhausted/, 'No coding-capable model is available right now')
+        : summary,
     429,
     keylessLine ? [...diag, keylessLine] : diag,
   );
@@ -2757,7 +2796,7 @@ export function getRoutingScores(): { strategy: RoutingStrategy; keySelectionStr
            m.platform, m.model_id, m.display_name, m.intelligence_rank,
            m.size_label, m.monthly_token_budget,
            m.rpm_limit, m.rpd_limit, m.tpm_limit, m.tpd_limit, m.supports_vision,
-           m.supports_tools, m.context_window, m.key_id, m.endpoint_scope
+           m.supports_tools, m.supports_coding, m.context_window, m.key_id, m.endpoint_scope
     FROM models m
     LEFT JOIN ${profileId != null
       ? '(SELECT model_db_id, priority, enabled FROM profile_models WHERE profile_id = ?) c'

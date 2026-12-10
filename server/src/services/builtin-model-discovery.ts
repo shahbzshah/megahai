@@ -182,10 +182,10 @@ export function registerDiscoveredModels(
       INSERT INTO models
         (platform, model_id, display_name, intelligence_rank, speed_rank, size_label,
          rpm_limit, rpd_limit, tpm_limit, tpd_limit, monthly_token_budget, context_window, enabled, key_id,
-         supports_tools, supports_vision, source, endpoint_scope)
+         supports_tools, supports_vision, supports_coding, source, endpoint_scope)
       VALUES (@platform, @modelId, @modelId, @intelligenceRank, @speedRank, @sizeLabel,
          NULL, NULL, NULL, NULL, '', @contextWindow, 1, NULL,
-         1, @vision, @source, '')
+         1, @vision, 1, @source, '')
       ON CONFLICT(platform, model_id, endpoint_scope) DO NOTHING
     `);
     const selectId = db.prepare("SELECT id FROM models WHERE platform = ? AND model_id = ? AND endpoint_scope = ''");

@@ -163,7 +163,7 @@ const MODEL_COLUMNS = `
            m.platform, m.model_id, m.display_name, m.intelligence_rank,
            m.speed_rank, m.size_label, m.rpm_limit, m.rpd_limit,
            m.tpm_limit, m.tpd_limit, m.context_window,
-           m.monthly_token_budget, m.supports_vision, m.supports_tools,
+           m.monthly_token_budget, m.supports_vision, m.supports_tools, m.supports_coding,
            m.key_id, m.endpoint_scope, m.source AS model_source, ak.label AS key_label,
            mo.overrides_json IS NOT NULL AS has_overrides,
            mo.overrides_json,
@@ -328,6 +328,7 @@ fallbackRouter.get('/', (req: Request, res: Response) => {
       monthlyTokenBudgetDerived: parseBudget(r.monthly_token_budget ?? '') === 0 && effectiveMonthlyBudget(r) > 0,
       supportsVision: r.supports_vision === 1,
       supportsTools: r.supports_tools === 1,
+      supportsCoding: r.supports_coding === 1,
       // Reasoning knobs this exact model is known to honor (#2028); absent when
       // none are, so the Playground sends no reasoning fields for it.
       reasoning: reasoningControlFor(r.platform, r.model_id),

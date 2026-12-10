@@ -19,6 +19,7 @@ const model: ModelSettingsSource = {
   tpdLimit: null,
   supportsVision: false,
   supportsTools: true,
+  supportsCoding: true,
   enabled: true,
 }
 

@@ -54,6 +54,7 @@ const modelUpdateSchema = z.object({
   enabled: z.boolean().optional(),
   supportsVision: z.boolean().optional(),
   supportsTools: z.boolean().optional(),
+  supportsCoding: z.boolean().optional(),
   fallbackEnabled: z.boolean().optional(),
 }).strict();
 
@@ -70,6 +71,7 @@ const MODEL_FIELD_COLUMNS: Record<keyof ModelOverridePatch | 'enabled', string> 
   contextWindow: 'context_window',
   supportsVision: 'supports_vision',
   supportsTools: 'supports_tools',
+  supportsCoding: 'supports_coding',
   enabled: 'enabled',
 };
 
@@ -82,7 +84,7 @@ type ModelRow = {
 };
 
 function dbValue(key: keyof typeof MODEL_FIELD_COLUMNS, value: unknown): unknown {
-  if (key === 'enabled' || key === 'supportsVision' || key === 'supportsTools') return value ? 1 : 0;
+  if (key === 'enabled' || key === 'supportsVision' || key === 'supportsTools' || key === 'supportsCoding') return value ? 1 : 0;
   return value;
 }
 
@@ -104,6 +106,7 @@ const createModelSchema = z.object({
   monthlyTokenBudget: budgetInputSchema.optional(),
   supportsVision: z.boolean().optional(),
   supportsTools: z.boolean().optional(),
+  supportsCoding: z.boolean().optional(),
   keyId: z.number().int().positive().nullable().optional(),
   endpointScope: z.string().nullable().optional(),
 }).strict();
@@ -180,11 +183,11 @@ modelsRouter.post('/', (req: Request, res: Response) => {
       INSERT INTO models (
         platform, model_id, display_name, intelligence_rank, speed_rank, size_label,
         rpm_limit, rpd_limit, tpm_limit, tpd_limit, monthly_token_budget, context_window,
-        enabled, supports_vision, supports_tools, key_id, source, endpoint_scope
+        enabled, supports_vision, supports_tools, supports_coding, key_id, source, endpoint_scope
       ) VALUES (
         @platform, @modelId, @displayName, @intelligenceRank, @speedRank, @sizeLabel,
         @rpmLimit, @rpdLimit, @tpmLimit, @tpdLimit, @monthlyTokenBudget, @contextWindow,
-        1, @supportsVision, @supportsTools, @keyId, 'user', @endpointScope
+        1, @supportsVision, @supportsTools, @supportsCoding, @keyId, 'user', @endpointScope
       )
     `).run({
       platform: data.platform,
@@ -201,6 +204,7 @@ modelsRouter.post('/', (req: Request, res: Response) => {
       contextWindow: data.contextWindow ?? null,
       supportsVision: data.supportsVision ? 1 : 0,
       supportsTools: data.supportsTools !== undefined ? (data.supportsTools ? 1 : 0) : 1,
+      supportsCoding: data.supportsCoding !== undefined ? (data.supportsCoding ? 1 : 0) : 1,
       keyId: boundKeyId,
       endpointScope,
     });
@@ -235,6 +239,7 @@ modelsRouter.post('/', (req: Request, res: Response) => {
       monthlyTokenBudget: data.monthlyTokenBudget?.trim() ?? '',
       supportsVision: Boolean(data.supportsVision),
       supportsTools: data.supportsTools ?? true,
+      supportsCoding: data.supportsCoding ?? true,
       enabled: true,
       source: 'custom',
       endpointScope: endpointScope || null,
@@ -325,7 +330,7 @@ modelsRouter.patch('/:id', (req: Request, res: Response) => {
         for (const key of [
           'displayName', 'intelligenceRank', 'speedRank', 'sizeLabel',
           'rpmLimit', 'rpdLimit', 'tpmLimit', 'tpdLimit',
-          'monthlyTokenBudget', 'contextWindow', 'supportsVision', 'supportsTools',
+          'monthlyTokenBudget', 'contextWindow', 'supportsVision', 'supportsTools', 'supportsCoding',
         ] as const) {
           if (Object.prototype.hasOwnProperty.call(modelPatch, key)) {
             overridePatch[key] = modelPatch[key] as never;
@@ -542,6 +547,7 @@ modelsRouter.get('/', (_req: Request, res: Response) => {
     enabled: m.enabled === 1,
     supportsVision: m.supports_vision === 1,
     supportsTools: m.supports_tools === 1,
+    supportsCoding: m.supports_coding === 1,
     priority: m.priority,
     fallbackEnabled: m.fallback_enabled === 1,
     // Real provenance from models.source ('catalog' | 'user'). The dashboard's

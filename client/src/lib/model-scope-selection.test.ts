@@ -27,6 +27,7 @@ function entry(platform: string, modelId: string, extra: Partial<FallbackEntry> 
     monthlyTokenBudget: '',
     supportsVision: false,
     supportsTools: true,
+    supportsCoding: true,
     keyCount: 1,
     ...extra,
   }

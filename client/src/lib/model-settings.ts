@@ -13,7 +13,7 @@ export const LIMIT_FIELDS = ['rpmLimit', 'rpdLimit', 'tpmLimit', 'tpdLimit'] as 
 export type RankField = typeof RANK_FIELDS[number]
 export type LimitField = typeof LIMIT_FIELDS[number]
 export type NumericField = RankField | LimitField | 'contextWindow'
-export type EditableField = NumericField | 'displayName' | 'sizeLabel' | 'supportsVision' | 'supportsTools'
+export type EditableField = NumericField | 'displayName' | 'sizeLabel' | 'supportsVision' | 'supportsTools' | 'supportsCoding'
 
 export const RANK_MIN = 1
 export const RANK_MAX = 1000
@@ -38,6 +38,7 @@ export type ModelSettingsForm = {
   tpdLimit: string
   supportsVision: boolean
   supportsTools: boolean
+  supportsCoding: boolean
   fallbackEnabled: boolean
 }
 
@@ -58,6 +59,7 @@ export type ModelSettingsPatch = {
   tpdLimit?: number | null
   supportsVision?: boolean
   supportsTools?: boolean
+  supportsCoding?: boolean
   fallbackEnabled?: boolean
 }
 
@@ -74,6 +76,7 @@ export type ModelSettingsSource = {
   tpdLimit?: number | null
   supportsVision: boolean
   supportsTools: boolean
+  supportsCoding: boolean
   enabled: boolean
 }
 
@@ -122,6 +125,7 @@ export function modelSettingsForm(model: ModelSettingsSource): ModelSettingsForm
     tpdLimit: countText(model.tpdLimit),
     supportsVision: model.supportsVision,
     supportsTools: model.supportsTools,
+    supportsCoding: model.supportsCoding,
     fallbackEnabled: model.enabled,
   }
 }
@@ -152,6 +156,7 @@ export function reviewModelSettings(
     sizeLabel: false,
     supportsVision: false,
     supportsTools: false,
+    supportsCoding: false,
   }
 
   // Only the changed fields go on the wire. An unparseable field reads as
@@ -169,6 +174,7 @@ export function reviewModelSettings(
   if (parsed.tpdLimit !== (model.tpdLimit ?? null)) changes.tpdLimit = parsed.tpdLimit
   if (form.supportsVision !== model.supportsVision) changes.supportsVision = form.supportsVision
   if (form.supportsTools !== model.supportsTools) changes.supportsTools = form.supportsTools
+  if (form.supportsCoding !== model.supportsCoding) changes.supportsCoding = form.supportsCoding
   if (form.fallbackEnabled !== model.enabled) changes.fallbackEnabled = form.fallbackEnabled
 
   const anyInvalid = Object.values(invalid).some(Boolean)

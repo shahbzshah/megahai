@@ -32,8 +32,8 @@ function addModel(opts: {
 }): number {
   const db = getDb();
   db.prepare(`
-    INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, size_label, monthly_token_budget, enabled, supports_vision, supports_tools)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, 1)
+    INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, size_label, monthly_token_budget, enabled, supports_vision, supports_tools, supports_coding)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, 1, 1)
   `).run(opts.platform, opts.modelId, opts.name, opts.intelligenceRank, opts.speedRank, opts.sizeLabel, opts.budget);
   const id = (db.prepare('SELECT id FROM models WHERE platform = ? AND model_id = ?')
     .get(opts.platform, opts.modelId) as { id: number }).id;

@@ -37,6 +37,7 @@ import {
   estimateInputTokens,
   messageHasImage,
 } from './content.js';
+import { deriveTaskType, taskTypeFromModel } from './task-type.js';
 import { routeOutputBudget } from './output-cap.js';
 import { normalizeMessageImages } from './image-normalize.js';
 import { repairToolArguments, toolSchemaMap } from './tool-args.js';
@@ -207,6 +208,13 @@ export async function runInboundChat(
   const state = newFallbackState();
   const attemptLog: AttemptRecord[] = [];
   const wantsTools = (input.tools?.length ?? 0) > 0;
+  // Task gate for the code router: `auto:code` forces code; otherwise derive
+  // from the request shape, like resolveTaskType does for the header surfaces
+  // (inbound-chat has no request header to read). The explicit pin is the
+  // resolved pin label — null for auto/auto:* — so a pinned model is never
+  // gated, while auto:code is.
+  const taskType = taskTypeFromModel(input.model)
+    ?? (deriveTaskType(input.tools, input.messages) === 'code' ? 'code' : undefined);
   // Lets the failover loop learn which models reject tool calls (#1230).
   state.wantsTools = wantsTools;
   const imageRequest = messageHasImage(input.messages);
@@ -328,7 +336,7 @@ export async function runInboundChat(
         input.responseFormat !== undefined,
         state.skipPlatforms.size ? state.skipPlatforms : undefined,
         outputReserve,
-        undefined, undefined, input.model,
+        taskType, undefined, pin.pinnedLabel,
       );
     },
     dispatch: async (route, attempt, dispatchCtx) => {
@@ -436,6 +444,9 @@ export async function runInboundChat(
           pin.pinnedLabel,
           null,
           'http',
+          null,
+          taskType,
+          text.slice(0, 2000) || null,
         );
         wire.sendNonStream(res, normalized);
         return 'done';
@@ -648,6 +659,9 @@ export async function runInboundChat(
           pin.pinnedLabel,
           null,
           'http',
+          null,
+          taskType,
+          text.slice(0, 2000) || null,
         );
         return 'done';
       } catch (error: any) {

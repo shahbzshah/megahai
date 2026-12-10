@@ -21,6 +21,7 @@ const { createApp } = await import('../../app.js');
 const { initDb, getDb, getUnifiedApiKey } = await import('../../db/index.js');
 const { encrypt } = await import('../../lib/crypto.js');
 const { setRoutingStrategy } = await import('../../services/router.js');
+const { clearCooldownsForKey } = await import('../../services/ratelimit.js');
 
 async function post(app: Express, path: string, body: any, key: string) {
   const server = app.listen(0, '127.0.0.1');
@@ -76,7 +77,13 @@ describe('Empty-completion failover', () => {
     chatCompletion.mockReset();
     streamChatCompletion.mockReset();
     // Clear cooldowns set by previous failovers so each test routes fresh.
+    // The DELETE only clears the persisted rows: cooldowns also live in the
+    // ratelimit service's in-memory map, and a code task's pool is thin
+    // enough that a leaked cooldown leaves no routable model at all (the
+    // coding gate correctly refuses the safeguard classifier as a fallback).
     getDb().prepare('DELETE FROM rate_limit_cooldowns').run();
+    const keyRow = getDb().prepare("SELECT id FROM api_keys WHERE platform = 'groq'").get() as { id: number } | undefined;
+    if (keyRow) clearCooldownsForKey(keyRow.id);
   });
 
   it('/v1/chat/completions (non-stream): empty completion fails over to the next model', async () => {

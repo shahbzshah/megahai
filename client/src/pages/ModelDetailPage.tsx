@@ -402,13 +402,13 @@ function ProviderSettingsRow({
   // rather than the object identity — otherwise the form resets mid-edit.
   const {
     modelDbId, displayName, contextWindow, intelligenceRank, speedRank, sizeLabel,
-    rpmLimit, rpdLimit, tpmLimit, tpdLimit, supportsVision, supportsTools, enabled,
+    rpmLimit, rpdLimit, tpmLimit, tpdLimit, supportsVision, supportsTools, supportsCoding, enabled,
   } = model
   const source: ModelSettingsSource = useMemo(() => ({
     displayName, contextWindow, intelligenceRank, speedRank, sizeLabel,
-    rpmLimit, rpdLimit, tpmLimit, tpdLimit, supportsVision, supportsTools, enabled,
+    rpmLimit, rpdLimit, tpmLimit, tpdLimit, supportsVision, supportsTools, supportsCoding, enabled,
   }), [displayName, contextWindow, intelligenceRank, speedRank, sizeLabel, rpmLimit, rpdLimit,
-    tpmLimit, tpdLimit, supportsVision, supportsTools, enabled])
+    tpmLimit, tpdLimit, supportsVision, supportsTools, supportsCoding, enabled])
 
   const [form, setForm] = useState(() => modelSettingsForm(source))
   useEffect(() => setForm(modelSettingsForm(source)), [modelDbId, source])
@@ -487,6 +487,10 @@ function ProviderSettingsRow({
         <label className="flex h-8 items-center gap-2 text-xs">
           <Switch size="sm" checked={form.supportsVision} onCheckedChange={value => setField('supportsVision', value)} />
           <FieldLabel text={t('models.vision')} overridden={overridden.has('supportsVision')} />
+        </label>
+        <label className="flex h-8 items-center gap-2 text-xs">
+          <Switch size="sm" checked={form.supportsCoding} onCheckedChange={value => setField('supportsCoding', value)} />
+          <FieldLabel text={t('models.coding')} overridden={overridden.has('supportsCoding')} />
         </label>
         <label className="flex h-8 items-center gap-2 text-xs">
           <Switch size="sm" checked={form.fallbackEnabled} onCheckedChange={value => setField('fallbackEnabled', value)} />
