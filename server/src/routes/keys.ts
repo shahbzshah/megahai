@@ -40,6 +40,7 @@ import {
   registeredModelIds,
   triggerBuiltinModelDiscovery,
 } from '../services/builtin-model-discovery.js';
+import { triggerProviderModelDiscovery } from '../services/provider-model-discovery.js';
 import type { Db } from '../db/types.js';
 import type { Platform } from '@freellmapi/shared/types.js';
 import { parseModelScope } from '../lib/model-scope.js';
@@ -946,6 +947,8 @@ keysRouter.post('/', (req: Request, res: Response) => {
   // #1348: fetch the provider's models in the background when the catalog
   // carries none for it. No-op for every other platform.
   triggerBuiltinModelDiscovery(db, platform, 'key_added');
+  // Daily provider discovery: a new key means a new /models list to check.
+  triggerProviderModelDiscovery(db, platform, 'key_added');
 
   res.status(201).json({
     id: result.lastInsertRowid,

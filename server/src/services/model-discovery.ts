@@ -60,6 +60,11 @@ export interface DiscoveredModel {
   vision?: boolean;
   /** Present only when the model is discernibly NOT a chat model (#1051). */
   kind?: DiscoveredModelKind;
+  /** Embedding width in dimensions when the upstream advertises it. Most
+   *  /models lists do not, so this is usually absent — and an embedding model
+   *  without it cannot be registered, because embedding_models.dimensions is
+   *  NOT NULL and the width is not something to guess. */
+  dimensions?: number;
 }
 
 /** Carries the HTTP status the route should answer with, so a relay's 401 stays
@@ -369,6 +374,8 @@ function toDiscovered(entry: unknown): DiscoveredModel | null {
   // them, so a minimal `{ data: [{ id }] }` envelope keeps an identical shape.
   const contextWindow = firstNumber(record, CONTEXT_KEYS);
   if (contextWindow !== undefined) model.contextWindow = contextWindow;
+  const dimensions = firstNumber(record, ['dimensions', 'embedding_dimensions', 'embeddingDimensions']);
+  if (dimensions !== undefined) model.dimensions = Math.trunc(dimensions);
   const price = priceHintOf(record);
   if (price !== undefined) {
     model.priceNote = price.note;

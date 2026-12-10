@@ -483,8 +483,10 @@ function isCatalog(value: unknown): value is Catalog {
  *  - rows found by built-in model discovery (models.source = 'discovered',
  *    #1348) are a stopgap for platforms the catalog does not manage. The
  *    catalog outranks them: a listed platform:model_id adopts the discovered
- *    row as a catalog row, and once the catalog manages a platform at all,
- *    every other discovered row on it is retired.
+ *    row as a catalog row. A discovered row the catalog does NOT list stays
+ *    registered — daily provider discovery keeps it alive as the only copy
+ *    of a model the catalog has not adopted yet, and it is retired only
+ *    once the catalog lists that exact model.
  */
 /** models.source for rows written by built-in model discovery (#1348). */
 export const DISCOVERED_MODEL_SOURCE = 'discovered';
@@ -981,19 +983,17 @@ function applyCatalogInner(db: Db, catalog: Catalog): NonNullable<SyncResult['co
       }
     }
 
-    // #1348: retire discovered rows on every platform the catalog now
-    // manages. A platform counts as managed when this catalog carries ANY row
-    // for it (chat, media, embedding, STT or video; enabled or disabled, since
-    // a disabled row is still an audit verdict) or names it in
-    // managedPlatforms. Rows the catalog listed were adopted above and are
-    // source='catalog' by now, so what is left is exactly the discovered
-    // stopgap the catalog has superseded.
-    const managed = catalogPlatforms(catalog);
+    // #1348, narrowed by daily provider discovery: retire a discovered row
+    // only when the catalog has adopted that EXACT model (same platform +
+    // model_id, already source='catalog' by the adoption step above — this
+    // delete is the safety net for a row adoption missed). A discovered row
+    // the catalog does not list is the only copy of a model the provider
+    // serves that the catalog has not caught up with yet, so it stays.
     const discoveredRows = db
-      .prepare('SELECT id, platform FROM models WHERE source = ?')
-      .all(DISCOVERED_MODEL_SOURCE) as { id: number; platform: string }[];
+      .prepare('SELECT id, platform, model_id FROM models WHERE source = ?')
+      .all(DISCOVERED_MODEL_SOURCE) as { id: number; platform: string; model_id: string }[];
     for (const d of discoveredRows) {
-      if (!managed.has(d.platform)) continue;
+      if (!inCatalog.has(`${d.platform}:${d.model_id}`)) continue;
       deleteFb.run(d.id);
       deleteModel.run(d.id);
       counts.removed++;

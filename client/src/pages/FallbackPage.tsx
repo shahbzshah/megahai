@@ -40,8 +40,10 @@ import { Button } from '@/components/ui/button'
 import { CustomWeightsPopover } from '@/components/custom-weights-popover'
 import { EmptyState } from '@/components/empty-state'
 import { GettingStarted } from '@/components/getting-started'
+import { NewModelsBanner } from '@/components/new-models-banner'
 import { GroupHeaderCells, ModelTableHead, SortableGroupRow } from '@/components/model-table'
 import { useModelOnSort } from '@/lib/model-sort'
+import { isCodingCapableByDefault } from '@/lib/model-category'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { TokenUsageBar } from '@/components/token-usage-bar'
 import { PageHeader } from '@/components/page-header'
@@ -112,7 +114,19 @@ export default function FallbackPage() {
   const [search, setSearch] = useState('')
   const [filterVision, setFilterVision] = useState(false)
   const [filterTools, setFilterTools] = useState(false)
+  const [filterCategory, setFilterCategory] = useState<'all' | 'coding' | 'chat'>('all')
   const [minContext, setMinContext] = useState(0)
+
+  // Manual "discover now" pass over every keyed provider.
+  const discoverMutation = useMutation({
+    mutationFn: () => apiFetch<{ added: number; failures: { platform: string; error: string }[] }>('/api/discovery/run', { method: 'POST', body: JSON.stringify({}) }),
+    onSuccess: result => {
+      toast.success(result.added === 1 ? t('discovery.runDoneOne') : t('discovery.runDoneMany', { count: result.added }))
+      void queryClient.invalidateQueries({ queryKey: ['discovery'] })
+      void queryClient.invalidateQueries({ queryKey: ['fallback'] })
+    },
+    onError: () => toast.error(t('discovery.runFailed')),
+  })
 
   // The table edits the ACTIVE chain, so it is part of this query's identity
   // (#1021): keyed on 'fallback' alone, switching chains in the manager below
@@ -288,14 +302,16 @@ export default function FallbackPage() {
   // unfiltered manual chain (reordering a filtered subset would be ambiguous).
   const rankByKey = useMemo(() => new Map(orderedGroups.map((g, i) => [g.key, i + 1])), [orderedGroups])
   const query = search.trim().toLowerCase()
-  const filtersActive = query !== '' || filterVision || filterTools || minContext > 0
+  const filtersActive = query !== '' || filterVision || filterTools || filterCategory !== 'all' || minContext > 0
   const visibleGroups = useMemo(() => orderedGroups.filter(g => {
     if (filterVision && !g.members.some(m => m.supportsVision)) return false
     if (filterTools && !g.members.some(m => m.supportsTools)) return false
+    if (filterCategory === 'coding' && !g.members.some(m => isCodingCapableByDefault(m.modelId))) return false
+    if (filterCategory === 'chat' && !g.members.some(m => !isCodingCapableByDefault(m.modelId))) return false
     if (minContext > 0 && groupMaxContext(g.members) < minContext) return false
     if (query && !groupMatchesQuery(g, query)) return false
     return true
-  }), [orderedGroups, filterVision, filterTools, minContext, query])
+  }), [orderedGroups, filterVision, filterTools, filterCategory, minContext, query])
   // Sorting by the On column (#2162) only reorders the view: ranks and the
   // saved chain are untouched. Like filtering, it turns drag-to-reorder off,
   // since dragging within a re-sorted list would not map onto the chain.
@@ -405,6 +421,9 @@ export default function FallbackPage() {
       <div className="space-y-6">
         {/* First-run checklist: hides itself once the install has keys + a request */}
         <GettingStarted />
+
+        {/* New models found by daily provider discovery */}
+        <NewModelsBanner />
 
         {/* Monthly token budget — moved to the top */}
         {tokenUsage && tokenUsage.totalBudget > 0 && <TokenUsageBar data={tokenUsage} />}
@@ -648,6 +667,25 @@ export default function FallbackPage() {
                   className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${filterTools ? 'bg-foreground text-background border-foreground font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}
                 >
                   {t('models.tools')}
+                </button>
+                <div className="inline-flex items-center gap-1 rounded-xl border p-1" role="group" aria-label={t('models.categoryFilter')}>
+                  {(['all', 'coding', 'chat'] as const).map(c => (
+                    <button
+                      key={c}
+                      onClick={() => setFilterCategory(c)}
+                      aria-pressed={filterCategory === c}
+                      className={`px-2.5 py-1 text-xs rounded-lg transition-colors ${filterCategory === c ? 'bg-foreground text-background font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}
+                    >
+                      {t(`models.category.${c}`)}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={() => discoverMutation.mutate()}
+                  disabled={discoverMutation.isPending}
+                  className="px-3 py-1.5 text-xs rounded-lg border transition-colors text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-40"
+                >
+                  {discoverMutation.isPending ? t('discovery.running') : t('discovery.discoverNow')}
                 </button>
                 <div className="inline-flex items-center gap-1 rounded-xl border p-1" role="group" aria-label={t('models.ctxTitle')}>
                   {CTX_BUCKETS.map(b => (

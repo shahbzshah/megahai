@@ -221,6 +221,12 @@
     "visionTitle": "Accepts image input",
     "tools": "Tools",
     "toolsTitle": "Emits structured tool calls, so it is eligible for tool-bearing requests",
+    "categoryFilter": "Filter by category",
+    "category": {
+      "all": "All",
+      "coding": "Coding",
+      "chat": "Chat"
+    },
     "retired": "Retired",
     "penalty": "−{value} penalty",
     "obs": "{count} obs",
@@ -1429,5 +1435,34 @@
     "keyPausedUntil": "Paused until {time}",
     "keyPaused": "Paused by free limits",
     "groupPaused": "{count} paused"
+  },
+  "discovery": {
+    "newModelsOne": "1 new model discovered",
+    "newModelsMany": "{count} new models discovered",
+    "viewModels": "View models",
+    "discoverNow": "Discover new models",
+    "running": "Discovering…",
+    "runDoneOne": "Discovery finished: 1 new model added",
+    "runDoneMany": "Discovery finished: {count} new models added",
+    "runFailed": "Discovery failed — try again",
+    "andMore": "and {count} more",
+    "category": {
+      "coding": "Coding",
+      "chat": "Chat",
+      "video": "Video",
+      "image": "Image",
+      "audio": "Audio",
+      "transcription": "Transcription",
+      "embedding": "Embedding"
+    },
+    "categoryCount": {
+      "coding": "{count} coding",
+      "chat": "{count} chat",
+      "video": "{count} video",
+      "image": "{count} image",
+      "audio": "{count} audio",
+      "transcription": "{count} transcription",
+      "embedding": "{count} embedding"
+    }
   }
 }

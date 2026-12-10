@@ -250,7 +250,7 @@ describe('built-in model discovery (#1348)', () => {
         .map(r => catalogModel(r.platform, r.model_id));
     }
 
-    it('adopts a discovered row the catalog lists and retires the rest of that platform', () => {
+    it('adopts a discovered row the catalog lists and keeps the rest of that platform', () => {
       const db = getDb();
       registerDiscoveredModels(db, 'siliconflow', [{ modelId: 'listed' }, { modelId: 'unlisted' }], { explicit: false });
       registerDiscoveredModels(db, 'longcat', [{ modelId: 'untouched' }], { explicit: false });
@@ -261,16 +261,19 @@ describe('built-in model discovery (#1348)', () => {
       const silicon = rows('siliconflow');
       expect(silicon).toEqual([
         expect.objectContaining({ id: listedId, model_id: 'listed', source: 'catalog', display_name: 'listed (catalog)' }),
+        expect.objectContaining({ model_id: 'unlisted', source: 'discovered' }),
       ]);
       // A platform the catalog still does not manage keeps its discovered rows.
       expect(rows('longcat')).toEqual([expect.objectContaining({ model_id: 'untouched', source: 'discovered' })]);
     });
 
-    it('retires discovered rows when the catalog manages the platform by name only', () => {
+    it('keeps discovered rows when the catalog manages the platform by name only', () => {
       const db = getDb();
       registerDiscoveredModels(db, 'longcat', [{ modelId: 'a' }], { explicit: false });
       applyCatalog(db, catalogOf(stripCatalogRows(), { managedPlatforms: ['longcat'] }));
-      expect(rows('longcat')).toEqual([]);
+      // The catalog names the platform but lists none of its models: the
+      // discovered row is the only copy and stays until the catalog adopts it.
+      expect(rows('longcat')).toEqual([expect.objectContaining({ model_id: 'a', source: 'discovered' })]);
     });
 
     it('keeps a local disable when the catalog adopts a discovered row', () => {
