@@ -931,6 +931,7 @@
     "title": "遊樂場",
     "description": "透過路由器傳送一次對話請求，看看哪個提供者提供服務。",
     "autoModel": "自動（備援鏈）",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "融合（多模型綜合）",
     "selectModel": "選擇模型",
     "searchModels": "搜尋模型...",

@@ -931,6 +931,7 @@
     "title": "Locul de joacă",
     "description": "Trimite un chat de finalizare prin router și vezi ce furnizor îl deservește.",
     "autoModel": "Auto (lanț de rezervă)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fuziune (sinteză multi-model)",
     "selectModel": "Selectează modelul",
     "searchModels": "Căutare modele...",

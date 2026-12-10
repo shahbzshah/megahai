@@ -931,6 +931,7 @@
     "title": "filin wasa",
     "description": "Aika kammala taɗi ta hanyar na'ura mai ba da hanya tsakanin hanyoyin sadarwa kuma duba mai bada sabis ɗin.",
     "autoModel": "Auto (sarkar baya)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusion (samfurin kira da yawa)",
     "selectModel": "Zaɓi samfurin",
     "searchModels": "Samfuran bincike…",

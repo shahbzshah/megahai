@@ -931,6 +931,7 @@
     "title": "Ibi isereile",
     "description": "Firanṣẹ ipari iwiregbe nipasẹ olulana ki o wo olupese wo ni o nṣe iranṣẹ rẹ.",
     "autoModel": "Aifọwọyi (ẹwọn idapada)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusion (apọpọ awoṣe pupọ)",
     "selectModel": "Yan awoṣe",
     "searchModels": "Ṣewadii awọn awoṣe…",

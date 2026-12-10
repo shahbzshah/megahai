@@ -931,6 +931,7 @@
     "title": "Oyun Alanı",
     "description": "Yönlendirici üzerinden bir sohbet isteği gönderin ve hangi sağlayıcının yanıtladığını görün.",
     "autoModel": "Otomatik (yedek zinciri)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Füzyon (çoklu model sentezi)",
     "selectModel": "Modeli seçin",
     "searchModels": "Modelleri ara…",

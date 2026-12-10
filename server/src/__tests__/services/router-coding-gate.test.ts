@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { Request } from 'express';
 import {
   routeRequest, setRoutingStrategy, resolveRoutingChain,
 } from '../../services/router.js';
+import { resolveTaskType, TASK_TYPE_HEADER } from '../../lib/task-type.js';
 import { routingExhaustionBody } from '../../lib/fallback-loop.js';
 import * as ratelimit from '../../services/ratelimit.js';
 import { getDb, initDb } from '../../db/index.js';
@@ -50,6 +52,13 @@ function addModel(opts: {
 
 const CODER = { platform: 'groq', modelId: 'coder', name: 'Coder', intelligenceRank: 5, sizeLabel: 'Small', budget: '~10M', priority: 2, coding: true };
 const CHATTER = { platform: 'google', modelId: 'chatter', name: 'Chatter', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~10M', priority: 1 };
+
+// Minimal request shape for resolveTaskType: header + body.model, as proxy.ts sees it.
+function reqWith(headerValue: string | undefined, model?: unknown): Request {
+  const headers: Record<string, string | string[] | undefined> = {};
+  if (headerValue !== undefined) headers[TASK_TYPE_HEADER] = headerValue;
+  return { headers, body: model !== undefined ? { model } : {} } as unknown as Request;
+}
 
 describe('coding gate', () => {
   beforeEach(() => {
@@ -135,5 +144,31 @@ describe('coding gate', () => {
     // The other aliases are untouched.
     expect(resolveRoutingChain('auto').strategyKey).toBe('auto');
     expect(() => resolveRoutingChain('auto:nope')).toThrow(/Profile 'nope' not found/);
+  });
+
+  it("a bare model 'auto:code' request (no header, plain message) routes only to coding models", () => {
+    addModel(CHATTER);
+    addModel(CODER);
+    // The exact path an API client takes (proxy.ts): no task header, a plain
+    // message with no code markers, only body.model = 'auto:code'. The alias
+    // alone must force the gate — not just the Playground toggle path, which
+    // sends the header too.
+    const taskType = resolveTaskType(
+      reqWith(undefined, 'auto:code'),
+      undefined,
+      [{ role: 'user', content: 'hello there' }],
+    );
+    expect(taskType).toBe('code');
+    const resolved = resolveRoutingChain('auto:code');
+    expect(resolved.strategyKey).toBe('auto:code');
+    // auto:code is an auto model, never a pin (proxy.ts pinnedModelId = null).
+    const route = routeRequest(100, undefined, undefined, false, false, undefined, resolved.chain, false, undefined, 0, taskType, resolved.strategyOverride, null);
+    expect(route.modelId).toBe('coder');
+    // Sanity: the same plain message without the alias is not gated.
+    const plainTask = resolveTaskType(reqWith(undefined, 'auto'), undefined, [{ role: 'user', content: 'hello there' }]);
+    expect(plainTask).toBeUndefined();
+    const plainChain = resolveRoutingChain('auto');
+    const plainRoute = routeRequest(100, undefined, undefined, false, false, undefined, plainChain.chain, false, undefined, 0, plainTask, plainChain.strategyOverride, null);
+    expect(plainRoute.modelId).toBe('chatter');
   });
 });

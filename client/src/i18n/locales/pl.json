@@ -931,6 +931,7 @@
     "title": "Plac zabaw",
     "description": "Wyślij zakończenie czatu przez router i zobacz, który dostawca je obsługuje.",
     "autoModel": "Auto (łańcuch awaryjny)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fuzja (synteza wielomodelowa)",
     "selectModel": "Wybierz model",
     "searchModels": "Wyszukaj modele…",

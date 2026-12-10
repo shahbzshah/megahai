@@ -931,6 +931,7 @@
     "title": "ක්රීඩා පිටිය",
     "description": "රවුටරය හරහා කතාබස් සම්පූර්ණ කිරීමක් යවා එය සේවය කරන්නේ කුමන සැපයුම්කරුදැයි බලන්න.",
     "autoModel": "ස්වයංක්‍රීය (පසුබැසීම දාමය)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "විලයනය (බහු මාදිලියේ සංශ්ලේෂණය)",
     "selectModel": "ආකෘතිය තෝරන්න",
     "searchModels": "ආකෘති සොයන්න...",

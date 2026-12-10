@@ -931,6 +931,7 @@
     "title": "놀이터",
     "description": "라우터를 통해 채팅 완료를 보내고 어떤 공급자가 이를 제공하는지 확인하세요.",
     "autoModel": "자동(대체 체인)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "융합(다중 모델 합성)",
     "selectModel": "모델 선택",
     "searchModels": "모델 검색…",

@@ -931,6 +931,7 @@
     "title": "ကစားကွင်း",
     "description": "Router မှတစ်ဆင့် chat ပြီးဆုံးမှုကို ပို့ပြီး ဘယ်ဝန်ဆောင်မှုပေးသလဲဆိုတာ ကြည့်ပါ။",
     "autoModel": "အော်တို (fallback ချိန်း)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "ပေါင်းစပ်ခြင်း (မော်ဒယ်စုံ စုပေါင်းခြင်း)",
     "selectModel": "မော်ဒယ်ရွေးချယ်ပါ",
     "searchModels": "မော်ဒယ်များကို ရှာဖွေပါ...",

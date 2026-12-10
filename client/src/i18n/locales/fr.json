@@ -931,6 +931,7 @@
     "title": "Bac à sable",
     "description": "Envoyez une complétion de chat via le routeur et voyez quel fournisseur la traite.",
     "autoModel": "Auto (chaîne de repli)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusion (synthèse multi-modèles)",
     "selectModel": "Sélectionner un modèle",
     "searchModels": "Rechercher des modèles…",

@@ -931,6 +931,7 @@
     "title": "สนามเด็กเล่น",
     "description": "ส่งการแชทให้เสร็จสิ้นผ่านเราเตอร์และดูว่าผู้ให้บริการรายใดให้บริการ",
     "autoModel": "อัตโนมัติ (ลูกโซ่ทางเลือก)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "ฟิวชั่น (การสังเคราะห์หลายแบบจำลอง)",
     "selectModel": "เลือกรุ่น",
     "searchModels": "ค้นหารุ่น...",

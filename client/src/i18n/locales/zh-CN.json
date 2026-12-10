@@ -931,6 +931,7 @@
     "title": "试验场",
     "description": "通过路由器发送一次对话请求，看看哪个提供方提供服务。",
     "autoModel": "自动（回退链）",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "融合（多模型综合）",
     "selectModel": "选择模型",
     "searchModels": "搜索模型…",

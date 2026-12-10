@@ -931,6 +931,7 @@
     "title": "Дитячий майданчик",
     "description": "Надішліть завершення чату через маршрутизатор і подивіться, який провайдер його обслуговує.",
     "autoModel": "Авто (запасний ланцюг)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusion (мультимодельний синтез)",
     "selectModel": "Виберіть модель",
     "searchModels": "Пошук моделей…",

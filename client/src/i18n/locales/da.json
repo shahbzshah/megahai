@@ -931,6 +931,7 @@
     "title": "Legeplads",
     "description": "Send en chat-fuldførelse gennem routeren og se, hvilken udbyder der servicerer den.",
     "autoModel": "Auto (nødkæde)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusion (multi-model syntese)",
     "selectModel": "Vælg model",
     "searchModels": "Søg modeller...",

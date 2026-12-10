@@ -931,6 +931,7 @@
     "title": "Детская площадка",
     "description": "Отправьте завершение чата через роутер и посмотрите, какой провайдер его обслуживает.",
     "autoModel": "Авто (резервная цепочка)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusion (многомодельный синтез)",
     "selectModel": "Выберите модель",
     "searchModels": "Поиск моделей…",

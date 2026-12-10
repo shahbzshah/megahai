@@ -931,6 +931,7 @@
     "title": "Sân chơi",
     "description": "Gửi thông báo hoàn thành trò chuyện qua bộ định tuyến và xem nhà cung cấp nào phục vụ nó.",
     "autoModel": "Tự động (chuỗi dự phòng)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusion (tổng hợp đa mô hình)",
     "selectModel": "Chọn mô hình",
     "searchModels": "Tìm kiếm mô hình…",

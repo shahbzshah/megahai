@@ -415,6 +415,7 @@ export function GroupHeaderCells({ group, rank, dragHandle, editableRank, onMove
     .join('\n')
   const vision = group.members.some(m => m.supportsVision)
   const tools = group.members.some(m => m.supportsTools)
+  const coding = group.members.some(m => m.supportsCoding)
   const quota = groupQuotaBadge(group.members, t)
   const maxCtx = groupMaxContext(group.members)
   // The model name links to its own page, which lists every provider that serves
@@ -455,6 +456,9 @@ export function GroupHeaderCells({ group, rank, dragHandle, editableRank, onMove
             )}
             {tools && (
               <span title={t('models.toolsTitle')} className="text-[10px] rounded-full px-1.5 py-0.5 bg-violet-600/15 text-violet-700 dark:bg-violet-400/15 dark:text-violet-400">{t('models.tools')}</span>
+            )}
+            {coding && (
+              <span title={t('models.codingTitle')} className="text-[10px] rounded-full px-1.5 py-0.5 bg-emerald-600/15 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-400">{t('models.coding')}</span>
             )}
           </Link>
           {/* Quick-copy the unified model id (#343). Stop propagation so it neither

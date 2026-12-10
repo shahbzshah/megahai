@@ -931,6 +931,7 @@
     "title": "Taman Permainan",
     "description": "Hantar penyempurnaan sembang melalui router dan lihat penyedia mana yang melayaninya.",
     "autoModel": "Auto (rantai sandaran)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusi (sintesis pelbagai model)",
     "selectModel": "Pilih model",
     "searchModels": "Cari model...",

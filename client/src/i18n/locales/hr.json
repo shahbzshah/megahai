@@ -931,6 +931,7 @@
     "title": "Igralište",
     "description": "Pošalji poruku o završetku chata preko rutera i vidi koji pružatelj to servisira.",
     "autoModel": "Auto (rezervni lanac)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fuzija (sinteza više modela)",
     "selectModel": "Odaberite model",
     "searchModels": "Pretražite modele...",

@@ -931,6 +931,7 @@
     "title": "زمین بازی",
     "description": "تکمیل چت را از طریق روتر ارسال کنید و ببینید کدام ارائه دهنده آن را ارائه می دهد.",
     "autoModel": "خودکار (زنجیره برگشتی)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "فیوژن (سنتز چند مدل)",
     "selectModel": "مدل را انتخاب کنید",
     "searchModels": "جستجوی مدل…",

@@ -931,6 +931,7 @@
     "title": "Žaidimų aikštelė",
     "description": "Išsiųskite pokalbio užbaigimą per maršrutizatorių ir pažiūrėkite, kuris tiekėjas jį aptarnauja.",
     "autoModel": "Auto (atsarginė grandinė)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Sintezė (daugiamodelių sintezė)",
     "selectModel": "Pasirinktas modelis",
     "searchModels": "Ieškokite modelių...",

@@ -931,6 +931,7 @@
     "title": "Playground",
     "description": "Envie uma conclusão de chat pelo roteador e veja qual provedor a atende.",
     "autoModel": "Auto (cadeia de fallback)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusão (síntese multimodelo)",
     "selectModel": "Selecionar modelo",
     "searchModels": "Buscar modelos…",

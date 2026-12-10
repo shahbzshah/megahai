@@ -931,6 +931,7 @@
     "title": "Lekeplass",
     "description": "Send en chat-fullføring via ruteren og se hvilken leverandør som betjener den.",
     "autoModel": "Auto (reservekjede)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusjon (multi-modellsyntese)",
     "selectModel": "Velg modell",
     "searchModels": "Søk modeller...",

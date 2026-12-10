@@ -931,6 +931,7 @@
     "title": "खेल का मैदान",
     "description": "राउटर के माध्यम से चैट पूर्णता भेजें और देखें कि कौन सा प्रदाता इसे परोसता है।",
     "autoModel": "ऑटो (फ़ॉलबैक श्रृंखला)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "फ़्यूज़न (बहु-मॉडल संश्लेषण)",
     "selectModel": "मॉडल चुनें",
     "searchModels": "मॉडल खोजें…",

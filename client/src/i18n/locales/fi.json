@@ -931,6 +931,7 @@
     "title": "Leikkipaikka",
     "description": "Lähetä chatin täydennysviesti reitittimen kautta ja katso, mikä operaattori palvelee sitä.",
     "autoModel": "Auto (varaketju)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fuusio (monimallisynteesi)",
     "selectModel": "Valitse malli",
     "searchModels": "Etsi malleja...",

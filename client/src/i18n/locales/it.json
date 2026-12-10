@@ -931,6 +931,7 @@
     "title": "Playground",
     "description": "Invia una richiesta di chat attraverso il router e scopri quale fornitore la serve.",
     "autoModel": "Auto (catena di fallback)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusion (sintesi multi-modello)",
     "selectModel": "Seleziona modello",
     "searchModels": "Cerca modelli…",

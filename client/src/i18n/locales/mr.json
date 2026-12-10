@@ -931,6 +931,7 @@
     "title": "खेळाचे मैदान",
     "description": "राउटरद्वारे चॅट पूर्णता पाठवा आणि कोणता प्रदाता तो सर्व्ह करतो ते पहा.",
     "autoModel": "ऑटो (फॉलबॅक चेन)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "फ्यूजन (मल्टी-मॉडेल संश्लेषण)",
     "selectModel": "मॉडेल निवडा",
     "searchModels": "मॉडेल शोधा…",

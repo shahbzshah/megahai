@@ -931,6 +931,7 @@
     "title": "ملعب",
     "description": "أرسل استكمال الدردشة عبر جهاز التوجيه واعرف الموفر الذي يخدمها.",
     "autoModel": "تلقائي (سلسلة احتياطية)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "الانصهار (توليف متعدد النماذج)",
     "selectModel": "حدد النموذج",
     "searchModels": "نماذج البحث...",

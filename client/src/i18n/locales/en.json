@@ -996,6 +996,7 @@
     "title": "Playground",
     "description": "Send a chat completion through the router and see which provider serves it.",
     "autoModel": "Auto (fallback chain)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusion (multi-model synthesis)",
     "selectModel": "Select model",
     "searchModels": "Search models…",

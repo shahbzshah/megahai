@@ -931,6 +931,7 @@
     "title": "Spielplatz",
     "description": "Senden Sie einen Chat-Abschluss über den Router und sehen Sie, welcher Anbieter ihn bereitstellt.",
     "autoModel": "Auto (Fallback-Kette)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusion (Multimodellsynthese)",
     "selectModel": "Modell auswählen",
     "searchModels": "Modelle suchen…",

@@ -931,6 +931,7 @@
     "title": "കളിസ്ഥലം",
     "description": "റൂട്ടറിലൂടെ ഒരു ചാറ്റ് പൂർത്തീകരണം അയച്ച് ഏത് ദാതാവാണ് ഇത് നൽകുന്നതെന്ന് കാണുക.",
     "autoModel": "ഓട്ടോ (ഫാൾബാക്ക് ചെയിൻ)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "ഫ്യൂഷൻ (മൾട്ടി മോഡൽ സിന്തസിസ്)",
     "selectModel": "മോഡൽ തിരഞ്ഞെടുക്കുക",
     "searchModels": "മോഡലുകൾ തിരയുക...",

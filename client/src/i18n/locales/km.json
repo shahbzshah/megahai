@@ -931,6 +931,7 @@
     "title": "កន្លែងលេងក្មេង",
     "description": "ផ្ញើការបញ្ចប់ការជជែកតាមរយៈរ៉ោទ័រ ហើយមើលថាតើអ្នកផ្គត់ផ្គង់ណាដែលបម្រើវា។",
     "autoModel": "Auto (ខ្សែសង្វាក់បម្រុង)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "ការរួមបញ្ចូល (ការសំយោគច្រើនម៉ូដែល)",
     "selectModel": "ជ្រើសរើសម៉ូដែល",
     "searchModels": "ស្វែងរកម៉ូដែល...",

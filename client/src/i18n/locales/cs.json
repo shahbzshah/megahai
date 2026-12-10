@@ -931,6 +931,7 @@
     "title": "Hřiště",
     "description": "Pošlete dokončení chatu přes router a zjistěte, který poskytovatel ho obsluhuje.",
     "autoModel": "Auto (záložní řetězec)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fúze (syntéza více modelů)",
     "selectModel": "Vybrat model",
     "searchModels": "Vyhledávací modely...",

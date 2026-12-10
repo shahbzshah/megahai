@@ -931,6 +931,7 @@
     "title": "Taman bermain",
     "description": "Kirim penyelesaian obrolan melalui router dan lihat penyedia mana yang melayaninya.",
     "autoModel": "Otomatis (rantai cadangan)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusion (sintesis multi-model)",
     "selectModel": "Pilih modelnya",
     "searchModels": "Model pencarian…",

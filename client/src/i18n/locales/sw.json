@@ -931,6 +931,7 @@
     "title": "Uwanja wa michezo",
     "description": "Tuma kukamilika kwa mazungumzo kupitia kipanga njia na uone ni mtoa huduma gani anayeihudumia.",
     "autoModel": "Otomatiki (msururu wa kurudi nyuma)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusion (muundo wa miundo mingi)",
     "selectModel": "Chagua mfano",
     "searchModels": "Tafuta miundo...",

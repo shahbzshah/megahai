@@ -931,6 +931,7 @@
     "title": "Játszótér",
     "description": "Küldj egy beszélgetés befejezést a routeren keresztül, és nézd meg, melyik szolgáltató szolgálja ki.",
     "autoModel": "Automatikus (tartalék lánc)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fúzió (többmodelles szintézis)",
     "selectModel": "Kiválasztott modell",
     "searchModels": "Keress modelleket...",

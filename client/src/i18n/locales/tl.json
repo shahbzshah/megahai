@@ -931,6 +931,7 @@
     "title": "Palaruan",
     "description": "Magpadala ng chat completion sa router at tingnan kung aling provider ang nagseserbisyo nito.",
     "autoModel": "Auto (fallback chain)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusion (multi-model synthesis)",
     "selectModel": "Piliin ang modelo",
     "searchModels": "Maghanap ng mga modelo...",

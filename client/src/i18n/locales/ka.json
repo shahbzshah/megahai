@@ -931,6 +931,7 @@
     "title": "სათამაშო მოედანი",
     "description": "გაგზავნეთ ჩეთის დასრულება როუტერის საშუალებით და ნახეთ, რომელი პროვაიდერი ემსახურება მას.",
     "autoModel": "ავტომატური (დაბრუნების ჯაჭვი)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusion (მრავალმოდელური სინთეზი)",
     "selectModel": "აირჩიეთ მოდელი",
     "searchModels": "მოძებნეთ მოდელები…",

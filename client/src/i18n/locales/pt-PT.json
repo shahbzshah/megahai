@@ -931,6 +931,7 @@
     "title": "Parque infantil",
     "description": "Envia um chat completo através do router e vê qual o fornecedor que o atende.",
     "autoModel": "Auto (cadeia de recurso)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusão (síntese multi-modelo)",
     "selectModel": "Modelo selecionado",
     "searchModels": "Procurar modelos...",

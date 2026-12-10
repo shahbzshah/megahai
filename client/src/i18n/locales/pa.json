@@ -931,6 +931,7 @@
     "title": "ਖੇਡ ਦਾ ਮੈਦਾਨ",
     "description": "ਰਾਊਟਰ ਰਾਹੀਂ ਇੱਕ ਚੈਟ ਸੰਪੂਰਨਤਾ ਭੇਜੋ ਅਤੇ ਦੇਖੋ ਕਿ ਕਿਹੜਾ ਪ੍ਰਦਾਤਾ ਇਸਦੀ ਸੇਵਾ ਕਰਦਾ ਹੈ।",
     "autoModel": "ਆਟੋ (ਫਾਲਬੈਕ ਚੇਨ)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "ਫਿਊਜ਼ਨ (ਮਲਟੀ-ਮਾਡਲ ਸੰਸਲੇਸ਼ਣ)",
     "selectModel": "ਮਾਡਲ ਚੁਣੋ",
     "searchModels": "ਖੋਜ ਮਾਡਲ…",

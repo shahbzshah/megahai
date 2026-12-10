@@ -931,6 +931,7 @@
     "title": "የመጫወቻ ሜዳ",
     "description": "የውይይት ማጠናቀቅን በራውተር በኩል ይላኩ እና የትኛው አቅራቢ እንደሚያገለግለው ይመልከቱ።",
     "autoModel": "ራስ-ሰር (የመውደቅ ሰንሰለት)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "ውህደት (ባለብዙ-ሞዴል ውህደት)",
     "selectModel": "ሞዴል ይምረጡ",
     "searchModels": "ሞዴሎችን ይፈልጉ...",

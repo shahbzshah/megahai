@@ -931,6 +931,7 @@
     "title": "O'yin maydonchasi",
     "description": "Router orqali suhbatni yakunlang va qaysi provayder unga xizmat ko'rsatishini ko'ring.",
     "autoModel": "Avtomatik (qayta zanjir)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusion (ko'p modelli sintez)",
     "selectModel": "Modelni tanlang",
     "searchModels": "Modellarni qidirish…",

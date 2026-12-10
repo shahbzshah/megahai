@@ -931,6 +931,7 @@
     "title": "Детска площадка",
     "description": "Изпратете завършване на чата през рутера и вижте кой доставчик го обслужва.",
     "autoModel": "Авто (резервна верига)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Синтез (мултимоделен синтез)",
     "selectModel": "Избран модел",
     "searchModels": "Модели за търсене...",

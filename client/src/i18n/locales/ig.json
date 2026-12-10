@@ -931,6 +931,7 @@
     "title": "Ebe egwuregwu",
     "description": "Zipụ nkata mmecha site na rawụta wee hụ onye na-eweta ya.",
     "autoModel": "Akpaaka (yinye ọdịda azụ)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Ngwakọta (njikọ ọtụtụ ihe nlereanya)",
     "selectModel": "Họrọ ụdị",
     "searchModels": "Chọọ ụdị…",

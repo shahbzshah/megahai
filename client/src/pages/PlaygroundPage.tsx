@@ -950,6 +950,10 @@ export default function PlaygroundPage() {
       if (codingMode && selectedModel === 'auto') {
         body.model = 'auto:code'
         headers['x-freellm-task-type'] = 'code'
+      } else if (selectedModel === 'auto:code') {
+        // Picked explicitly: the alias already forces the gate server-side;
+        // the header says so too, same as the toggle path.
+        headers['x-freellm-task-type'] = 'code'
       }
       // Everything streams: fusion so you can watch the panel and the judge
       // arrive, every other model so the answer appears token by token instead
@@ -1077,6 +1081,7 @@ export default function PlaygroundPage() {
   // per-provider, not global, so tier-first matches the server's preset; #135.)
   const pickerOptions = [
     { value: 'auto', label: t('playground.autoModel'), sub: '', isNew: false, platforms: [] as string[] },
+    { value: 'auto:code', label: t('playground.autoCodeModel'), sub: 'auto:code', isNew: false, platforms: [] as string[] },
     { value: 'fusion', label: t('playground.fusionModel'), sub: '', isNew: false, platforms: [] as string[] },
     ...chainOptions,
     ...modelOptions
@@ -1106,6 +1111,8 @@ export default function PlaygroundPage() {
 
   const activeModelLabel = selectedModel === 'auto'
     ? t('playground.autoModel')
+    : selectedModel === 'auto:code'
+    ? t('playground.autoCodeModel')
     : selectedModel === 'fusion'
     ? t('playground.fusionModel')
     : selectedModel.startsWith('auto:')

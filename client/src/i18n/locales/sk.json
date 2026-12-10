@@ -931,6 +931,7 @@
     "title": "Ihrisko",
     "description": "Pošlite chat completion cez router a zistite, ktorý poskytovateľ ho obsluhuje.",
     "autoModel": "Auto (záložný reťazec)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fúzia (syntéza viacerých modelov)",
     "selectModel": "Vyberte model",
     "searchModels": "Vyhľadávacie modely...",

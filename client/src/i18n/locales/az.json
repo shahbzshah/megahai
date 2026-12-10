@@ -931,6 +931,7 @@
     "title": "Uşaq meydançası",
     "description": "Router vasitəsilə çat tamamlama mesajı göndərin və hansı provayderin xidmət etdiyini görün.",
     "autoModel": "Avtomatik (ehtiyat zəncir)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Birləşmə (çoxmodelli sintez)",
     "selectModel": "Seçilmiş model",
     "searchModels": "Axtarış modelləri...",

@@ -931,6 +931,7 @@
     "title": "Speeltuin",
     "description": "Stuur een chatvoltooiing via de router en kijk welke provider het bedient.",
     "autoModel": "Auto (vangketting)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusie (multi-model synthese)",
     "selectModel": "Selecteer model",
     "searchModels": "Zoek modellen...",

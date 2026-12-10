@@ -931,6 +931,7 @@
     "title": "Игралиште",
     "description": "Пошаљите завршетак ћаскања преко рутера и погледајте који провајдер га опслужује.",
     "autoModel": "Ауто (резервни ланац)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Фузија (синтеза више модела)",
     "selectModel": "Изаберите модел",
     "searchModels": "Тражи моделе…",

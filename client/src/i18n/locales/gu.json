@@ -931,6 +931,7 @@
     "title": "રમતનું મેદાન",
     "description": "રાઉટર દ્વારા ચેટ પૂર્ણતા મોકલો અને જુઓ કે કયા પ્રદાતા તેને સેવા આપે છે.",
     "autoModel": "ઓટો (ફોલબેક સાંકળ)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "ફ્યુઝન (મલ્ટિ-મોડલ સિન્થેસિસ)",
     "selectModel": "મોડેલ પસંદ કરો",
     "searchModels": "મોડલ્સ શોધો...",

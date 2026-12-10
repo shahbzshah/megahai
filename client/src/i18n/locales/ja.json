@@ -931,6 +931,7 @@
     "title": "遊び場",
     "description": "ルーター経由でチャット完了を送信し、どのプロバイダーがサービスを提供しているかを確認します。",
     "autoModel": "自動 (フォールバック チェーン)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusion（マルチモデル合成）",
     "selectModel": "モデルを選択してください",
     "searchModels": "モデルを検索…",

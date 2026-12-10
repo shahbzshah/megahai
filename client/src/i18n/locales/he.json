@@ -931,6 +931,7 @@
     "title": "מגרש משחקים",
     "description": "שלח השלמת צ'אט דרך הנתב וראה איזה ספק מספק אותו.",
     "autoModel": "אוטו (שרשרת גיבוי)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "היתוך (סינתזה מרובת מודלים)",
     "selectModel": "מודל נבחר",
     "searchModels": "דגמי חיפוש...",

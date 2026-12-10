@@ -931,6 +931,7 @@
     "title": "খেলার মাঠ",
     "description": "রাউটারের মাধ্যমে একটি চ্যাট সমাপ্তি পাঠান এবং দেখুন কোন প্রদানকারী এটি পরিবেশন করে।",
     "autoModel": "স্বয়ংক্রিয় (ফলব্যাক চেইন)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "ফিউশন (মাল্টি-মডেল সংশ্লেষণ)",
     "selectModel": "মডেল নির্বাচন করুন",
     "searchModels": "মডেল অনুসন্ধান করুন...",

@@ -931,6 +931,7 @@
     "title": "ప్లేగ్రౌండ్",
     "description": "రూటర్ ద్వారా చాట్ పూర్తిని పంపండి మరియు దానిని ఏ ప్రొవైడర్ అందిస్తారో చూడండి.",
     "autoModel": "ఆటో (ఫాల్‌బ్యాక్ చైన్)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "ఫ్యూజన్ (బహుళ మోడల్ సంశ్లేషణ)",
     "selectModel": "మోడల్‌ని ఎంచుకోండి",
     "searchModels": "నమూనాలను శోధించండి...",

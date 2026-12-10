@@ -931,6 +931,7 @@
     "title": "Entorno de pruebas",
     "description": "Envía una finalización de chat a través del enrutador y observa qué proveedor la atiende.",
     "autoModel": "Auto (cadena de reserva)",
+    "autoCodeModel": "Auto: Code (coding-capable models)",
     "fusionModel": "Fusión (síntesis multimodelo)",
     "selectModel": "Seleccionar modelo",
     "searchModels": "Buscar modelos…",
