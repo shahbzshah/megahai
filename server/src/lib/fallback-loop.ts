@@ -43,6 +43,8 @@ import {
   getPaymentRequiredCooldownMs,
   getModelForbiddenCooldownMs,
   learnLimitFromError,
+  learnLimitFromUsage,
+  isHeuristicallyDailyExhausted,
   learnContextWindowFromError,
   pacificMidnight,
   type CooldownDecision,
@@ -808,6 +810,21 @@ export function recordRetryableFailure(route: RouteResult, err: any, state: Fall
     }
   }
   learnLimitFromError(route.modelDbId, err);
+  // A 429 with no stated limit: learn the cap from the usage ledger instead
+  // of re-discovering it by failing (see learnLimitFromUsage). Daily when
+  // the provider says the day is spent, or the null-limit heuristic fired.
+  if (isRateLimitSignal(err)) {
+    learnLimitFromUsage(
+      route.modelDbId,
+      route.platform,
+      route.modelId,
+      route.keyId,
+      err,
+      isDailyQuotaExhaustedError(err) ||
+        isHeuristicallyDailyExhausted(route.platform, route.modelId, route.keyId, now),
+      now,
+    );
+  }
   return false;
 }
 

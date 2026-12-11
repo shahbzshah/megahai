@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { initDb, getDb } from '../../db/index.js';
-import { parseProviderLimit, learnLimitFromError } from '../../services/ratelimit.js';
+import { parseProviderLimit, learnLimitFromError, learnLimitFromUsage, recordRequest, canMakeRequest } from '../../services/ratelimit.js';
 
 describe('parseProviderLimit', () => {
   it('parses a Groq 413 TPM body', () => {
@@ -124,5 +124,87 @@ describe('learnLimitFromError (persistence)', () => {
     const r = learnLimitFromError(id, { message: 'on input tokens per minute (ITPM): Limit 7000, Requested 16136' });
     expect(r).toEqual({ kind: 'itpm', limit: 7000 });
     expect(tpmCol(id)).toBe(7000);
+  });
+});
+
+describe('learnLimitFromUsage (cap learned from served counts)', () => {
+  beforeAll(() => {
+    process.env.ENCRYPTION_KEY = '0'.repeat(64);
+    initDb(':memory:');
+  });
+
+  function insertUsageModel(fields: { rpm?: number | null; rpd?: number | null } = {}): { id: number; modelId: string } {
+    const modelId = `u-${Math.random().toString(36).slice(2)}`;
+    const info = getDb().prepare(
+      `INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, rpm_limit, rpd_limit)
+       VALUES ('testprov', ?, 'M', 50, 50, ?, ?)`,
+    ).run(modelId, fields.rpm ?? null, fields.rpd ?? null);
+    return { id: info.lastInsertRowid as number, modelId };
+  }
+  const col = (id: number, name: string) =>
+    (getDb().prepare(`SELECT ${name} FROM models WHERE id = ?`).get(id) as Record<string, number | null>)[name];
+  const serve = (modelId: string, n: number) => {
+    for (let i = 0; i < n; i++) recordRequest('testprov', modelId, 7);
+  };
+
+  it('seeds rpd at the served-today count on a daily 429 with no stated limit', () => {
+    const { id, modelId } = insertUsageModel({ rpd: null });
+    serve(modelId, 5);
+    const r = learnLimitFromUsage(id, 'testprov', modelId, 7, { message: 'rate limit exceeded' }, true);
+    expect(r).toEqual({ kind: 'rpd', limit: 5 });
+    expect(col(id, 'rpd_limit')).toBe(5);
+  });
+
+  it('the seeded rpd actually paces the pre-check out', () => {
+    const { id, modelId } = insertUsageModel({ rpd: null });
+    serve(modelId, 5);
+    learnLimitFromUsage(id, 'testprov', modelId, 7, { message: 'rate limit exceeded' }, true);
+    expect(canMakeRequest('testprov', modelId, 7, { rpm: null, rpd: 5, tpm: null, tpd: null })).toBe(false);
+  });
+
+  it('seeds rpm at the served-this-minute count on a transient 429', () => {
+    const { id, modelId } = insertUsageModel({ rpm: null });
+    serve(modelId, 3);
+    const r = learnLimitFromUsage(id, 'testprov', modelId, 7, { message: 'too many requests' }, false);
+    expect(r).toEqual({ kind: 'rpm', limit: 3 });
+    expect(col(id, 'rpm_limit')).toBe(3);
+  });
+
+  it('does not seed rpm from a lone 429 (count 0–1 is a blip, not a cap)', () => {
+    const { id, modelId } = insertUsageModel({ rpm: null });
+    serve(modelId, 1);
+    expect(learnLimitFromUsage(id, 'testprov', modelId, 7, { message: 'too many requests' }, false)).toBeNull();
+    expect(col(id, 'rpm_limit')).toBeNull();
+  });
+
+  it('does not seed when the error states a numeric limit (learnLimitFromError owns that)', () => {
+    const { id, modelId } = insertUsageModel({ rpd: null });
+    serve(modelId, 5);
+    expect(learnLimitFromUsage(id, 'testprov', modelId, 7, { message: 'on requests per day (RPD): Limit 100, Used 100' }, true)).toBeNull();
+    expect(col(id, 'rpd_limit')).toBeNull();
+  });
+
+  it('does not seed request axes from a token-worded rejection', () => {
+    const { id, modelId } = insertUsageModel({ rpd: null });
+    serve(modelId, 5);
+    expect(learnLimitFromUsage(id, 'testprov', modelId, 7, { message: 'tokens per minute (TPM) exceeded, slow down' }, true)).toBeNull();
+    expect(col(id, 'rpd_limit')).toBeNull();
+  });
+
+  it('never raises an already-lower limit, and lowers a higher one', () => {
+    const low = insertUsageModel({ rpd: 3 });
+    serve(low.modelId, 5);
+    expect(learnLimitFromUsage(low.id, 'testprov', low.modelId, 7, { message: 'rate limit exceeded' }, true)).toBeNull();
+    expect(col(low.id, 'rpd_limit')).toBe(3);
+    const high = insertUsageModel({ rpd: 10 });
+    serve(high.modelId, 5);
+    expect(learnLimitFromUsage(high.id, 'testprov', high.modelId, 7, { message: 'rate limit exceeded' }, true)).toEqual({ kind: 'rpd', limit: 5 });
+    expect(col(high.id, 'rpd_limit')).toBe(5);
+  });
+
+  it('floors a daily seed at 1 when nothing was served yet', () => {
+    const { id, modelId } = insertUsageModel({ rpd: null });
+    expect(learnLimitFromUsage(id, 'testprov', modelId, 7, { message: 'daily quota exceeded' }, true)).toEqual({ kind: 'rpd', limit: 1 });
+    expect(col(id, 'rpd_limit')).toBe(1);
   });
 });

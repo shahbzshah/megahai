@@ -1774,6 +1774,58 @@ export function learnLimitFromError(modelDbId: number, err: { message?: string }
   return result && result.changes > 0 ? parsed : null;
 }
 
+// ── Learning a cap from observed usage when the provider states none ──
+// Most free providers 429 with no number in the body ("rate limit exceeded"),
+// so learnLimitFromError has nothing to parse and the pre-checks stay blind:
+// the router re-discovers the limit by failing, and each 429 climbs the
+// escalation ladder (2m → 10m → 1h → 1day). The usage ledger counts successes
+// only (recordRequest runs in recordUpstreamSuccess), so the served count in
+// a window IS the cap the provider enforced — it refused the next request.
+// Seed the matching request axis at that count, only-more-conservative like
+// learnLimitFromError, so the next request is paced out instead of 429ing.
+//
+// Evidence bar: a per-minute seed needs at least 2 served this minute (a
+// lone 429 at count 0–1 is a blip, not a cap). A daily seed needs an explicit
+// daily-quota error or the null-limit heuristic (2+ 429s in an hour). A
+// too-low seed only throttles one key while the chain fails over, and the
+// operator can correct it in the dashboard; catalog sync re-seeds published
+// limits on a new catalog version. Never seeds from a token-worded rejection
+// (request counts cannot express a token cap) or when the error states a
+// numeric limit (learnLimitFromError owns that case).
+const TOKEN_WORDING_RE = /tokens?\s*per\s*(minute|day)|\btp[md]\b/i;
+export const MIN_USAGE_SEED_RPM = 2;
+
+/** Null-limit heuristic as a predicate: 2+ 429s in the last hour on this key. */
+export function isHeuristicallyDailyExhausted(platform: string, modelId: string, keyId: number, now: number): boolean {
+  return recentHitCount(platform, modelId, keyId, now) >= NULL_LIMIT_HIT_THRESHOLD;
+}
+
+export function learnLimitFromUsage(
+  modelDbId: number,
+  platform: string,
+  modelId: string,
+  keyId: number,
+  err: { message?: string },
+  daily: boolean,
+  now: number = Date.now(),
+): LearnedLimit | null {
+  if (parseProviderLimit(err?.message) !== null) return null;
+  if (err?.message && TOKEN_WORDING_RE.test(err.message)) return null;
+  const windowMs = daily ? dailyWindowMs(platform, now) : MINUTE;
+  const served = requestCount(platform, modelId, keyId, windowMs, now);
+  if (!daily && served < MIN_USAGE_SEED_RPM) return null;
+  const limit = Math.max(1, served);
+  const kind: LearnedLimitKind = daily ? 'rpd' : 'rpm';
+  const col = LIMIT_COLUMN[kind];
+  if (col == null) return null;
+  const result = withDb(db =>
+    db.prepare(
+      `UPDATE models SET ${col} = ? WHERE id = ? AND (${col} IS NULL OR ${col} > ?)`,
+    ).run(limit, modelDbId, limit),
+  );
+  return result && result.changes > 0 ? { kind, limit } : null;
+}
+
 // ── Learning real context windows from context-length rejections (#1479) ──
 // The catalog's context_window is the model's advertised window, but a relay
 // can route to an endpoint with a smaller one. Observed live: OpenRouter's
