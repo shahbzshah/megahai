@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
-import { ChevronLeft, Merge, Save, Split, Trash2 } from 'lucide-react'
+import { ChevronLeft, Merge, MessageSquare, Save, Split, Trash2 } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { addAlias, aliasesFor, removeAlias } from '@/lib/alias-merge'
@@ -258,6 +258,16 @@ export default function ModelDetailPage() {
                 <code className="min-w-0 truncate font-mono">{canonicalId}</code>
                 <CopyButton text={canonicalId} label={t('models.copyModelId')} className="size-4 shrink-0 border-0 bg-transparent" />
               </span>
+              {/* Chat with this model: deep link to the Playground with the model
+                  pre-selected (the router picks the provider). */}
+              <Link
+                to={`/playground?model=${encodeURIComponent(canonicalId)}`}
+                title={t('models.category.chat')}
+                className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground hover:bg-muted"
+              >
+                <MessageSquare className="size-3" />
+                {t('models.category.chat')}
+              </Link>
               <span className="text-[11px] rounded-full px-2 py-0.5 bg-muted text-muted-foreground">{t('models.providerCount', { count: members.length })}</span>
               {quota && <span title={quota.title} className="text-[11px] rounded-full px-2 py-0.5 bg-muted text-muted-foreground tabular-nums">{quota.text}</span>}
               <RateLimitBadge size="md" rows={members.flatMap(m => rateUsageByModel.get(m.modelDbId) ?? [])} />
@@ -315,6 +325,17 @@ export default function ModelDetailPage() {
                     <Tooltip text={t('models.copyModelName')}>
                       <CopyButton text={providerPinId(m, siblings)} label={t('models.copyModelName')} className="border-0 bg-transparent" />
                     </Tooltip>
+                    {/* Chat with this provider pinned: the Playground opens with
+                        the provider-qualified id, so the request goes to this
+                        provider and no other. */}
+                    <Link
+                      to={`/playground?model=${encodeURIComponent(memberOverrideKey(m))}`}
+                      title={t('models.category.chat')}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground hover:bg-muted"
+                    >
+                      <MessageSquare className="size-3" />
+                      {t('models.category.chat')}
+                    </Link>
                   </div>
                 ))}
               </div>

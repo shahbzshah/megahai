@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { MessageSquare } from 'lucide-react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useI18n } from '@/i18n'
@@ -470,6 +471,18 @@ export function GroupHeaderCells({ group, rank, dragHandle, editableRank, onMove
               className="size-6 border-0 bg-transparent hover:bg-muted opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
             />
           </span>
+          {/* Chat with this model: deep link to the Playground with the model
+              pre-selected (the router picks the provider). Same stop-propagation
+              as the copy button, so it never follows the row's navigate. */}
+          <Link
+            to={`/playground?model=${encodeURIComponent(copyId)}`}
+            onClick={e => e.stopPropagation()}
+            title={t('models.category.chat')}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground hover:bg-muted"
+          >
+            <MessageSquare className="size-3" />
+            {t('models.category.chat')}
+          </Link>
         </div>
       </td>
       <td className="py-2 pr-3 align-middle">{measured.length === 0 ? <AxisNoData /> : <AxisRangeBar values={measured.map(m => m.reliability)} color="#22c55e" />}</td>

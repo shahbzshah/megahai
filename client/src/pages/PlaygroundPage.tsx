@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, CircleAlert, FileText, Globe, X } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { buildModelOptions } from '@/lib/model-groups'
+import { readModelParam } from '@/lib/playground-model-param'
 import type { Chain } from '@/components/chain-manager'
 import { Markdown } from '@/components/markdown'
 import { ArtifactHostContext } from '@/lib/artifact-host'
@@ -307,8 +308,13 @@ export default function PlaygroundPage() {
   }
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
+  // A ?model= deep link (from the Models list or a provider row) pre-selects
+  // one model — a canonical id for the whole group, or a platform:model_id
+  // pin for one provider. It wins over the remembered choice for this load.
+  const [linkedModel] = useState(() => readModelParam(window.location.search))
+  const [storedModelBeforeLink] = useState(() => localStorage.getItem('playground.model'))
   const [selectedModel, setSelectedModel] = useState<string>(
-    () => localStorage.getItem('playground.model') ?? 'auto',
+    () => linkedModel ?? localStorage.getItem('playground.model') ?? 'auto',
   )
   // Files staged for the NEXT message: images already downscaled to a data URI,
   // text-like files already decoded. Cleared on send. (#325)
@@ -613,15 +619,16 @@ export default function PlaygroundPage() {
   }
 
   // Switch to a saved conversation: transcript, model and system prompt all
-  // come back, so you land exactly where you left it.
-  const openConversation = async (id: number) => {
+  // come back, so you land exactly where you left it — unless a ?model= deep
+  // link is in play, in which case the linked model wins over the saved one.
+  const openConversation = async (id: number, opts?: { keepModel?: boolean }) => {
     abortRef.current?.abort()
     abortRef.current = null
     const conversation = await getConversation(id)
     createRef.current = null
     setMessages(conversation.messages)
     setAttachments([])
-    pickModel(conversation.model ?? 'auto')
+    if (!opts?.keepModel) pickModel(conversation.model ?? 'auto')
     updateSystemPrompt(conversation.systemPrompt ?? '')
     adoptConversation(conversation.id, conversation.title)
     followRef.current = true
@@ -690,13 +697,14 @@ export default function PlaygroundPage() {
 
   // Reopen whatever was on screen before the reload. A stored id that no longer
   // exists (deleted in another tab) just falls back to an empty transcript.
+  // A ?model= deep link keeps its model: the transcript restores, the model does not revert.
   useEffect(() => {
     const stored = readActiveConversationId()
     if (stored === null) return
     // The state it sets lands after the fetch resolves, not during this body —
     // restoring the session IS synchronising React with an external system.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    openConversation(stored).catch(() => writeActiveConversationId(null))
+    openConversation(stored, { keepModel: linkedModel !== null }).catch(() => writeActiveConversationId(null))
     // Mount only: this restores the session, it does not track later changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -1108,6 +1116,38 @@ export default function PlaygroundPage() {
     setSelectedModel(v)
     localStorage.setItem('playground.model', v)
   }
+
+  // A ?model= deep link applies once: remember it like a picker choice, then
+  // drop it from the URL so later picker choices survive a reload.
+  useEffect(() => {
+    if (!linkedModel) return
+    localStorage.setItem('playground.model', linkedModel)
+    const params = new URLSearchParams(window.location.search)
+    params.delete('model')
+    const rest = params.toString()
+    window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash)
+    // Mount only: the link is a one-time instruction, not tracked state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Validate a deep-linked model once the catalog arrives: an unknown id falls
+  // back to the previously stored choice (or Auto) instead of stranding the
+  // picker on a value the server cannot route.
+  const linkedValidatedRef = useRef(false)
+  useEffect(() => {
+    if (!linkedModel || linkedValidatedRef.current || availableModels.length === 0) return
+    linkedValidatedRef.current = true
+    const known = new Set<string>(['auto', 'auto:code', 'fusion'])
+    for (const c of chainOptions) known.add(c.value)
+    for (const o of modelOptions) known.add(o.value)
+    for (const e of availableModels) {
+      if (e.canonicalId) known.add(e.canonicalId)
+      known.add(`${e.platform}:${e.modelId}`)
+    }
+    if (!known.has(linkedModel)) pickModel(storedModelBeforeLink ?? 'auto')
+    // Runs when the catalog lands; the ref guard makes it fire once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedModel, availableModels, modelOptions, chainOptions])
 
   const activeModelLabel = selectedModel === 'auto'
     ? t('playground.autoModel')
